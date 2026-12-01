@@ -455,6 +455,18 @@ off, and a single tap marks exactly one cell. An earlier version of this feature
 capped the slider instead; that last check is what says the cap wasn't protecting
 anything.
 
+`win-card-layout.mjs` covers the win card's height budget. The card is a flex
+column with a cap, so when its content outgrows it the question is *what gives*:
+only the score list may. It drives a solve to the global tab with a long list
+and the two-line "not your best" status sentence, at 1916×908 and 820 (the
+reported desktop), 390×844, 375×667 and 320×568, and checks that nothing but the
+list is shorter than its own content, that no two parts overlap, and that the
+list keeps its 96px floor. The status line used to be squeezed into a one-line
+box and its second line painted under the "Neues Spiel" button; at 320×568 the
+tabs and list used to spill over the name field. Run it after touching
+`.win-card` or anything added to the card. Everything is answered locally, so
+nothing touches the live leaderboard.
+
 `leaderboard-cap.mjs` covers the one surface built on `top_scores`' per-player
 cap: the note at the foot of the global list. It appears when the cap held rows
 back and quotes both numbers, stays away when the cap didn't bite or the server

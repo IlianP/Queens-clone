@@ -1309,16 +1309,42 @@ html[data-i18n-ready] .app {
   max-height: calc(100vh - 96px);
   max-height: calc(100dvh - 96px);
 }
-/* The list is the flexible part: it must be allowed to shrink below its
-   content height (min-height:auto would refuse), but never to a slit. */
-.win-card .score-panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+/* The list is the ONLY flexible part. Every other child keeps its natural
+   height: in a flex column an item that is allowed to shrink does so in
+   proportion to its size once the card hits its height cap, and
+   `.win-submit-status` is allowed to — its explicit `min-height` replaces the
+   content-based `auto` that would otherwise stop it. A two-line sentence ("…
+   deine beste hält Platz 1 von 1 Spieler.") was squeezed into a one-line box
+   and its second line painted underneath the "Neues Spiel" button. It needs a
+   card at its cap, a long list and a wrapping sentence at once, so it showed
+   up exactly once. Stating the rule on all children (not on the status line
+   alone) keeps the next element added to the card from reintroducing it. */
+.win-card > * {
+  flex-shrink: 0;
+}
+/* The list must be allowed to shrink below its content height (min-height:auto
+   would refuse), but never to a slit.
+
+   `.score-panel` (tabs + list) is dissolved here so that both are direct
+   children of the card. As a box of its own it had to be shrinkable to 0 for
+   the list inside it to shrink at all, and nothing then stopped it going below
+   tabs + the list's 96px floor: on a 320x568 phone it collapsed to 0px and its
+   content spilled over the name field. The "Global" tab ended up underneath
+   the submit button. (`min-height: min-content` doesn't help — it counts the
+   list at its `max-height`, 40vh, not at its floor.) Flattened, the tabs are
+   pinned explicitly (they are no longer DOM children of the card, so the rule
+   above doesn't reach them) and the list bottoms out at its own `min-height`;
+   below that the card scrolls, as documented on `.win-card`. */
+.win-card > .score-panel {
+  display: contents;
+}
+.win-card .score-tabs {
+  flex-shrink: 0;
 }
 .win-card .score-list {
   flex: 1 1 auto;
   min-height: 96px;
+  margin-bottom: 12px; /* the panel's spacing, now that the panel has no box */
 }
 .win-card::before {
   content: "";

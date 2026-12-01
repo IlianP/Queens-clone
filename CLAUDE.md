@@ -173,6 +173,13 @@ before re-deriving how to drive things:
   a second one, `win.tip.again`, on the 5th solve while still on the default
   size/difficulty — counted from the solve history, so pre-existing players
   aren't greeted as newcomers).
+- `tests/browser/win-card-layout.mjs` — the win card's vertical layout at the
+  reported desktop size and four phone sizes, with the two-line "not your best"
+  status sentence on the global tab: no part of the card other than the list is
+  shorter than its own content (the squeezed status line that once slid under
+  "Neues Spiel"), no two parts overlap, and the list keeps its 96 px floor. See
+  "List length is a layout question" below. It was checked to fail on the
+  pre-fix CSS at every size.
 - `tests/browser/tutorial.mjs` — the guided tutorial end to end at 390/375/320 px
   (see "The tutorial" below): offer → each guided step lets only its own taps
   through → state-driven advance → nothing scored → exit starts a real game →
@@ -1367,9 +1374,25 @@ making 50 rows the same scan as 10). What makes that safe is `.score-list`'s
 `overflow-y: auto` plus a **height cap on `.win-card`**: the card is anchored at
 the bottom and its fixed parts alone are ~390 px, so before the cap it covered
 the top bar on a short phone even with ten rows. The card is a flex column, the
-list is the part allowed to shrink (`min-height: 0` on `.score-panel`), so
-growing the cap changes the card's height by nothing — measured 729 px at 25, 50
-and 100 rows on a 844 px viewport. A fresh row far down the list would be marked
+list is the **only** part allowed to shrink, so growing the cap changes the
+card's height by nothing — measured 729 px at 25, 50 and 100 rows on a 844 px
+viewport. "Only" is enforced, not assumed: `.win-card > * { flex-shrink: 0 }`,
+because in a flex column every item that *can* shrink does so in proportion to
+its size once the card hits its cap — and `.win-submit-status`, whose explicit
+`min-height: 1.1em` replaces the content-based `auto`, could. A two-line
+sentence ("… deine beste hält Platz 1 von 1 Spieler.") was squeezed into a
+one-line box and its second line painted under the "Neues Spiel" button; it
+needs a card at its cap, a long list and a wrapping sentence at once, hence one
+sighting and no reproduction (it measured on a 390×844 phone just the same).
+A second, older defect of the same family sat in the same rule: the list's
+wrapper had to be shrinkable to 0 for the list inside it to shrink, so on a
+320×568 phone it collapsed and its tabs and rows painted over the name field.
+`.score-panel` is therefore `display: contents` on the win card — tabs and list
+are the flex items themselves, the tabs keep their height, the list bottoms out
+at its own `min-height: 96px`, and below that the card scrolls.
+(`min-height: min-content` on the wrapper doesn't work: Chrome counts the list
+at its `max-height: 40vh`, not at its floor.) Guarded by
+`tests/browser/win-card-layout.mjs`. A fresh row far down the list would be marked
 off-screen, so `scrollRowIntoView` centres it; it runs in a `requestAnimationFrame`
 because both callers build the list *before* revealing their card, and rects are
 all zero while it's still `display: none`.
