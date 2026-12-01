@@ -291,6 +291,9 @@ function voiceFillAction(norm) {
   if (/\b(l[oö]sch\w*|leer\w*|entfern\w*|frei|weg|raus)\b/.test(norm)) return 'clear';
   if (/\b(dame|damen|dahme|dahmen|damit|deine|k[oö]nigin|setzen?|setze|platzier\w*)\b/.test(norm)) return 'queen';
   if (/\b(durchschalt\w*|umschalt\w*|toggle)\b/.test(norm)) return 'toggle';
+  // 'mark' is also the default, so an explicit marking verb has to be checked
+  // BEFORE the soundalike fallback, or "Punkte Thema Spalte B" would place queens.
+  if (/\b(punkt\w*|markier\w*|kreuz|dot)\b/.test(norm)) return 'mark';
   if (norm.split(' ').some(voiceIsQueenSoundalike)) return 'queen';
   return 'mark';
 }

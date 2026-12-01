@@ -390,6 +390,12 @@ check('"Punkt Tame C4" → mark (an explicit verb beats a soundalike)', cellIs(p
   const c = parseVoiceCommand('Punkte Spalte B aus dem Rot', 8);
   check('fill "… aus dem Rot" stays a mark fill', c.type === 'fill' && c.action === 'mark');
 }
+// A marking verb beats a soundalike in a fill too (review finding on the PR):
+// "mark" is the fill default, so the explicit verb must be checked before it.
+for (const t of ['Punkte Thema Spalte B', 'Markiere Daumen Zeile 1', 'Punkt Tame Zeile 2']) {
+  const c = parseVoiceCommand(t, 8);
+  check(`fill: "${t}" stays a mark fill`, c.type === 'fill' && c.action === 'mark');
+}
 check(
   'fill: "Dahme Zeile 1" → queen fill',
   (() => {
