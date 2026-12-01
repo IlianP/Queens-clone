@@ -55,7 +55,7 @@ import {
 import {
   voiceSupported,
   createVoiceController,
-  parseVoiceCommand,
+  pickVoiceAlternative,
   dedupeReplayCells,
   isRefinaliseExtension,
   coordLabel,
@@ -3663,26 +3663,19 @@ function handleVoiceCommand(cmd, heard) {
   }
 }
 
-// A final result arrives as ranked alternatives; take the first that parses to a
-// real command (recovers a mis-heard letter far better than trusting only the
-// top guess).
+// A final result arrives as ranked alternatives. pickVoiceAlternative takes the
+// one that parses to a real command AND leaves the fewest words unrecognised —
+// not merely the first that parses, since an unknown word before the coordinates
+// still parses (as a toggle) and would hide a better alternative ("Dahme …" vs
+// "Dame …"). A clean first alternative is picked exactly as before.
 function handleVoiceFinal(alts) {
   // Ignore whatever the mic heard while we were reading a hint aloud — it's most
   // likely our own synthesised voice echoing back.
   if (voiceSpeaking) return;
   const N = game ? game.N : settings.size;
-  let cmd = { type: 'none' };
-  let used = alts && alts.length ? alts[0] : '';
-  if (alts) {
-    for (const a of alts) {
-      const parsed = parseVoiceCommand(a, N);
-      if (parsed.type !== 'none') {
-        cmd = parsed;
-        used = a;
-        break;
-      }
-    }
-  }
+  const picked = pickVoiceAlternative(alts, N);
+  const cmd = picked.cmd;
+  const used = picked.used;
   setVoiceTranscript(used);
   // Log EVERY final — even ones that change nothing (not understood, no-op) — so
   // the extended-debug journal reflects the whole voice stream, not just the
@@ -3695,6 +3688,9 @@ function handleVoiceFinal(alts) {
       heard: used,
       cmd: voiceCmdSummary(cmd),
       alts: alts && alts.length > 1 ? alts.join(' | ') : undefined,
+      // Only when a lower-ranked alternative was preferred — i.e. when the
+      // picker did something the old "first that parses" rule would not have.
+      gewählt: picked.index > 0 ? 'Variante ' + (picked.index + 1) : undefined,
     });
   // Only back-to-back finals of the SAME kind can be re-finalises of each other,
   // so a different command kind breaks the relevant chain and the next one is

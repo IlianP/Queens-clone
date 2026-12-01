@@ -95,7 +95,14 @@ coordinate mapping (letter=column, number=row, e.g. "C4"), the German spelling
 alphabet + spoken number words, the cell-action verbs (Dame/Punkt/leeren),
 out-of-range rejection, the global actions, and that `stopp` always wins. Pure
 logic — `voice.js` only touches `window` inside its recogniser wrapper, never at
-import time.
+import time. It also pins what field reports turned up: a run of coordinates
+glued into one token (`Damen e1c2a3b5 D4`, with all four alternatives the
+recogniser offered for it), the Kölner Phonetik against published reference
+values and the words it must and must not take for "Dame" (`Dahme`, `Thema`
+yes; `dem`, `dann`, `dumm`, and the exclusion phrase `aus dem` no), and
+`pickVoiceAlternative` — a cleaner lower alternative beats an unknown word in
+front, a clean first alternative is left alone, ties go to the recogniser's
+ranking.
 
 `stats.mjs` covers `js/stats.js`, the anonymous play counters. Two properties
 carry the feature: `statsSource` must tag an automated run as `test` (it reads
