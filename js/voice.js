@@ -203,8 +203,10 @@ function voiceFindAllCoords(tokens, N) {
 // (see e.g. "damit C4 B1 D6" instead of "Dame(n) C4 B1 D6" in the field), and
 // likewise as "deine" ("C4 deine" for "C4 Dame", reported from play). "deine"
 // never carries another meaning in this grammar, so accepting it costs nothing.
+// "Dahme(n)" is the same word with a long-vowel spelling the engine sometimes
+// picks ("Dahme B1 C4 i2" came back from play and set dots, not queens).
 function voiceCellAction(norm) {
-  if (/\b(dame|damen|damit|deine|k[oö]nigin|krone|queen)\b/.test(norm)) return 'queen';
+  if (/\b(dame|damen|dahme|dahmen|damit|deine|k[oö]nigin|krone|queen)\b/.test(norm)) return 'queen';
   if (/\b(punkt\w*|markier\w*|kreuz|dot)\b/.test(norm)) return 'mark';
   if (/\b(l[oö]sch\w*|leer\w*|entfern\w*|frei|weg|raus)\b/.test(norm)) return 'clear';
   if (/\b(setzen?|setze|platzier\w*)\b/.test(norm)) return 'queen';
@@ -215,7 +217,7 @@ function voiceCellAction(norm) {
 // dotting, so 'mark' is the default (unlike a bare cell, which toggles).
 function voiceFillAction(norm) {
   if (/\b(l[oö]sch\w*|leer\w*|entfern\w*|frei|weg|raus)\b/.test(norm)) return 'clear';
-  if (/\b(dame|damen|damit|deine|k[oö]nigin|setzen?|setze|platzier\w*)\b/.test(norm)) return 'queen';
+  if (/\b(dame|damen|dahme|dahmen|damit|deine|k[oö]nigin|setzen?|setze|platzier\w*)\b/.test(norm)) return 'queen';
   if (/\b(durchschalt\w*|umschalt\w*|toggle)\b/.test(norm)) return 'toggle';
   return 'mark';
 }

@@ -90,6 +90,15 @@ check(
   '"deine C4 B1" → batch queen of 2',
   batchIs(parseVoiceCommand('deine C4 B1', 8), 'queen', [[3, 2], [0, 1]])
 );
+// And the long-vowel spelling "Dahme(n)" ("Dahme B1 C4 i2", reported from play:
+// it fell through to the default toggle and set dots instead of queens).
+check(
+  '"Dahme B1 C4 i2" → batch queen of 3 ("Dahme" = "Dame")',
+  batchIs(parseVoiceCommand('Dahme B1 C4 i2', 9), 'queen', [[0, 1], [3, 2], [1, 8]])
+);
+check('"Dahme C4" → queen', cellIs(parseVoiceCommand('Dahme C4', 8), 3, 2, 'queen'));
+check('"C4 Dahme" → queen', cellIs(parseVoiceCommand('C4 Dahme', 8), 3, 2, 'queen'));
+check('"Dahmen C4 B1" → batch queen of 2', batchIs(parseVoiceCommand('Dahmen C4 B1', 8), 'queen', [[3, 2], [0, 1]]));
 
 // --- Out-of-range coordinates are rejected, not clamped. ---
 check('col L on a 5-board → none', parseVoiceCommand('ludwig eins', 5).type === 'none');
