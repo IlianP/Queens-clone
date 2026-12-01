@@ -226,6 +226,9 @@ export const I18N_ES = {
   'settings.voiceQueenFirst.label': 'Una coordenada coloca primero una reina',
   'settings.voiceQueenFirst.hint':
     'Decir solo una coordenada («C4») alterna reina → punto → vacío en lugar de punto → reina → vacío. Tocar una casilla no cambia.',
+  'settings.voiceLocal.label': 'Reconocimiento en el dispositivo (experimental)',
+  'settings.voiceLocal.hint':
+    'Pide al navegador que reconozca la voz en este dispositivo y le da las palabras de comando como pistas. Puede requerir una descarga de idioma única; vuelve solo al modo anterior. El panel de voz muestra qué está activo.',
   'settings.debug.label': 'Modo de depuración',
   'settings.debug.hint':
     'Muestra un botón que copia al portapapeles toda la información del tablero actual (incluida la pista): útil para informar de un problema.',

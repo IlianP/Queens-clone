@@ -1,0 +1,164 @@
+// Pure-logic checks for the experimental `local` set-up in createVoiceController()
+// (js/voice.js): on-device recognition + biasing phrases. No browser — a fake
+// `window` with a scripted SpeechRecognition stands in, so every branch a real
+// browser might take (available / needs a download / unavailable / throws / not
+// implemented at all) is exercised here, where the real thing can't be.
+//   node tests/logic/voice-local.mjs
+import { createVoiceController, VOICE_PHRASES } from '../../js/voice.js';
+
+let failed = 0;
+function check(name, cond) {
+  console.log((cond ? '  ok   ' : '  FAIL ') + name);
+  if (!cond) failed++;
+}
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+// Build a fake browser. `cfg`: availability answers (a string, or an array of
+// successive answers), `noStatics` (no available/install), `noPhrases`,
+// `availableThrows`, `installLog`.
+function fakeBrowser(cfg = {}) {
+  const log = { starts: 0, available: [], installs: 0 };
+  const answers = Array.isArray(cfg.availability) ? [...cfg.availability] : [cfg.availability ?? 'available'];
+  class Rec {
+    constructor() {
+      this.processLocally = false; // present on the prototype chain → `in` is true
+      if (!cfg.noPhrases) this.phrases = [];
+    }
+    start() {
+      log.starts++;
+    }
+    stop() {}
+  }
+  if (cfg.noProcessLocally) delete Rec.prototype.processLocally;
+  if (!cfg.noStatics) {
+    Rec.available = async (opt) => {
+      log.available.push(opt);
+      if (cfg.availableThrows) throw new Error('boom');
+      return answers.length > 1 ? answers.shift() : answers[0];
+    };
+    Rec.install = async () => {
+      log.installs++;
+      return true;
+    };
+  }
+  class Phrase {
+    constructor(phrase, boost) {
+      this.phrase = phrase;
+      this.boost = boost;
+    }
+  }
+  globalThis.window = { SpeechRecognition: Rec, SpeechRecognitionPhrase: cfg.noPhrases ? undefined : Phrase };
+  return log;
+}
+// --- The phrase list itself. ---
+check('phrases: every boost is inside 0..10', VOICE_PHRASES.every(([, b]) => b >= 0 && b <= 10));
+check('phrases: no empty phrase, no duplicates', new Set(VOICE_PHRASES.map(([p]) => p)).size === VOICE_PHRASES.length && VOICE_PHRASES.every(([p]) => p.trim()));
+check('phrases: "Dame" is the strongest hint', Math.max(...VOICE_PHRASES.map(([, b]) => b)) === VOICE_PHRASES.find(([p]) => p === 'Dame')[1]);
+
+// --- local off (the default): nothing new happens, start is immediate. ---
+{
+  const log = fakeBrowser();
+  const infos = [];
+  const c = createVoiceController({ onInfo: (i) => infos.push(i) });
+  check('off: start() returns true', c.start() === true);
+  check('off: the engine started synchronously', log.starts === 1);
+  check('off: available() was never asked', log.available.length === 0);
+  await tick();
+  check('off: no onInfo report', infos.length === 0);
+}
+
+// --- local on, everything available. ---
+{
+  const log = fakeBrowser({ availability: 'available' });
+  const infos = [];
+  const c = createVoiceController({ local: true, onInfo: (i) => infos.push(i) });
+  c.start();
+  check('on: the engine does NOT start before the set-up finished', log.starts === 0);
+  await tick();
+  await tick();
+  check('on: asked for German on-device', log.available[0] && log.available[0].langs[0] === 'de-DE' && log.available[0].processLocally === true);
+  check('on: started once the set-up settled', log.starts === 1);
+  check('on: reports local + phrases', infos.length === 1 && infos[0].local === true && infos[0].phrases === VOICE_PHRASES.length && infos[0].stage === 'ready');
+  check('on: no install needed when already available', log.installs === 0);
+}
+
+// --- needs a download: install, ask again, then use it. ---
+{
+  const log = fakeBrowser({ availability: ['downloadable', 'available'] });
+  const infos = [];
+  const c = createVoiceController({ local: true, onInfo: (i) => infos.push(i) });
+  c.start();
+  for (let i = 0; i < 5; i++) await tick();
+  check('download: install() was called once', log.installs === 1);
+  check('download: an "installing" report came first', infos[0] && infos[0].stage === 'installing' && infos[0].availability === 'downloadable');
+  check('download: then local is active', infos[1] && infos[1].local === true);
+  check('download: and listening started', log.starts === 1);
+}
+
+// --- unavailable / still downloading after install: fall back, still start. ---
+{
+  const log = fakeBrowser({ availability: 'unavailable' });
+  const infos = [];
+  const c = createVoiceController({ local: true, onInfo: (i) => infos.push(i) });
+  c.start();
+  for (let i = 0; i < 3; i++) await tick();
+  check('unavailable: not local, says why', infos[0].local === false && infos[0].availability === 'unavailable');
+  check('unavailable: phrases are still handed over', infos[0].phrases === VOICE_PHRASES.length);
+  check('unavailable: listening still starts', log.starts === 1);
+}
+
+// --- available() throws: caught, noted, listening still starts. ---
+{
+  const log = fakeBrowser({ availableThrows: true });
+  const infos = [];
+  const c = createVoiceController({ local: true, onInfo: (i) => infos.push(i) });
+  c.start();
+  for (let i = 0; i < 3; i++) await tick();
+  check('throws: not local, error noted', infos[0].local === false && /boom/.test(infos[0].note));
+  check('throws: listening still starts', log.starts === 1);
+}
+
+// --- a browser with neither static: plain recognition, phrases may still apply. ---
+{
+  const log = fakeBrowser({ noStatics: true });
+  const infos = [];
+  const c = createVoiceController({ local: true, onInfo: (i) => infos.push(i) });
+  c.start();
+  for (let i = 0; i < 3; i++) await tick();
+  check('no statics: not local, "nicht unterstützt"', infos[0].local === false && infos[0].availability === 'nicht unterstützt');
+  check('no statics: listening starts', log.starts === 1);
+}
+{
+  const log = fakeBrowser({ noPhrases: true });
+  const infos = [];
+  const c = createVoiceController({ local: true, onInfo: (i) => infos.push(i) });
+  c.start();
+  for (let i = 0; i < 3; i++) await tick();
+  check('no phrases API: phrases = 0, local still works', infos[0].phrases === 0 && infos[0].local === true && log.starts === 1);
+}
+
+// --- stop() before the set-up settles: never starts afterwards. ---
+{
+  const log = fakeBrowser({ availability: 'available' });
+  const c = createVoiceController({ local: true });
+  c.start();
+  c.stop();
+  for (let i = 0; i < 4; i++) await tick();
+  check('stop during set-up: the engine never starts', log.starts === 0);
+}
+
+// --- the set-up runs once, not on every start. ---
+{
+  const log = fakeBrowser({ availability: 'available' });
+  const infos = [];
+  const c = createVoiceController({ local: true, onInfo: (i) => infos.push(i) });
+  c.start();
+  for (let i = 0; i < 3; i++) await tick();
+  c.stop();
+  c.start();
+  check('second start is immediate and does not re-run the set-up', log.starts === 2 && log.available.length === 1 && infos.length === 1);
+}
+
+delete globalThis.window;
+console.log(failed === 0 ? '\nvoice-local: all passed' : `\nvoice-local: ${failed} FAILED`);
+process.exit(failed === 0 ? 0 : 1);

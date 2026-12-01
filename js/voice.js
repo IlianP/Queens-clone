@@ -634,6 +634,21 @@ export function voiceCancelSpeech() {
   }
 }
 
+// Key words handed to the recogniser as contextual-biasing hints (SpeechRecognition
+// .phrases, boost 0..10, default 1): the verbs and unit words whose mis-hearing
+// costs the most ("Dame" → "damit"/"Dahme"), the global commands, and the colour
+// names. Letters and numbers are deliberately NOT listed — boosting single
+// letters would drag unrelated sounds towards them. Experimental, see the
+// `local` option below.
+export const VOICE_PHRASES = [
+  ['Dame', 8], ['Damen', 8],
+  ['Punkt', 5], ['Punkte', 5], ['löschen', 4], ['leeren', 4],
+  ['Spalte', 5], ['Zeile', 5], ['Region', 5], ['außer', 5],
+  ['Hinweis', 4], ['Prüfen', 4], ['Rückgängig', 4], ['Zurücksetzen', 4], ['Neues Spiel', 4], ['Stopp', 4],
+  ['Rot', 3], ['Orange', 3], ['Gelb', 3], ['Grün', 3], ['Hellgrün', 3], ['Türkis', 3],
+  ['Hellblau', 3], ['Blau', 3], ['Lila', 3], ['Rosa', 3], ['Braun', 3], ['Grau', 3],
+];
+
 // A thin, self-restarting wrapper around SpeechRecognition. It emits raw text
 // only — parsing stays in parseVoiceCommand so the recogniser knows nothing
 // about the game. Callbacks (all optional):
@@ -641,18 +656,74 @@ export function voiceCancelSpeech() {
 //   onFinal(alternatives[])  — final result as ranked alternative strings
 //   onStateChange(state)     — 'listening' | 'idle'
 //   onError(kind)            — the SpeechRecognition error string
+//   onInfo(info)             — only with `local`: what the experimental set-up
+//                              actually did, { stage, local, availability,
+//                              phrases, note } (stage 'installing' | 'ready')
+//
+// `local: true` (default false; changing it means building a new controller)
+// tries two independent things before the first start, each failing soft on its
+// own: on-device recognition (`processLocally`, only once SpeechRecognition
+// .available() says the German language pack is there — installing it first if
+// the browser offers to) and VOICE_PHRASES as biasing hints. Neither is assumed
+// to work: browsers differ, and the result is reported through onInfo.
 //
 // Returns { start, stop, toggle, isListening }. Fails soft everywhere: if the
 // API is missing or a call throws, nothing happens and the game is unaffected —
 // the same graceful-degradation contract as audio.js / leaderboard.js.
 export function createVoiceController(opts = {}) {
-  const { lang = VOICE_LANG, onInterim, onFinal, onStateChange, onError } = opts;
+  const { lang = VOICE_LANG, onInterim, onFinal, onStateChange, onError, onInfo, local = false } = opts;
   const Ctor =
     typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 
   let rec = null;
   let listening = false;
   let wantOn = false; // desired state; drives auto-restart when the engine stops
+  let prepared = !local; // the experimental set-up runs once, before the first start
+  let preparing = null;
+
+  // The `local` set-up. Never throws and always settles, so a start waiting on it
+  // can never hang: every step is independent and any failure just means "this
+  // part isn't active", which onInfo reports.
+  function prepare() {
+    if (prepared) return Promise.resolve();
+    if (preparing) return preparing;
+    preparing = (async () => {
+      const info = { stage: 'ready', local: false, availability: 'nicht unterstützt', phrases: 0, note: '' };
+      try {
+        if (typeof Ctor.available === 'function' && 'processLocally' in rec) {
+          const opt = { langs: [lang], processLocally: true };
+          let st = await Ctor.available(opt);
+          if ((st === 'downloadable' || st === 'downloading') && typeof Ctor.install === 'function') {
+            if (onInfo) onInfo({ ...info, stage: 'installing', availability: st });
+            await Ctor.install(opt);
+            st = await Ctor.available(opt);
+          }
+          info.availability = String(st);
+          if (st === 'available') {
+            rec.processLocally = true;
+            info.local = true;
+          }
+        }
+      } catch (e) {
+        info.note = 'lokal: ' + (e && e.message ? e.message : e);
+      }
+      try {
+        const Phrase = typeof window !== 'undefined' ? window.SpeechRecognitionPhrase : null;
+        if (Phrase && 'phrases' in rec) {
+          rec.phrases = VOICE_PHRASES.map(([p, boost]) => new Phrase(p, boost));
+          info.phrases = VOICE_PHRASES.length;
+        }
+      } catch (e) {
+        info.phrases = 0;
+        info.note += (info.note ? ' · ' : '') + 'Hilfswörter: ' + (e && e.message ? e.message : e);
+      }
+      prepared = true;
+      if (onInfo) onInfo(info);
+    })().catch(() => {
+      prepared = true;
+    });
+    return preparing;
+  }
 
   function build() {
     if (rec || !Ctor) return rec;
@@ -710,11 +781,7 @@ export function createVoiceController(opts = {}) {
     return rec;
   }
 
-  function start() {
-    if (!Ctor) return false;
-    if (!build()) return false;
-    wantOn = true;
-    if (listening) return true;
+  function begin() {
     try {
       rec.start();
       return true;
@@ -722,6 +789,19 @@ export function createVoiceController(opts = {}) {
       // start() throws if already started — treat as listening.
       return listening;
     }
+  }
+
+  function start() {
+    if (!Ctor) return false;
+    if (!build()) return false;
+    wantOn = true;
+    if (listening) return true;
+    if (prepared) return begin();
+    // First start with `local`: set up, then listen — unless stop() came first.
+    prepare().then(() => {
+      if (wantOn && !listening) begin();
+    });
+    return true;
   }
 
   function stop() {

@@ -173,6 +173,8 @@ const dom = {
   voiceEdgeMode: el('voice-edge-mode'),
   voiceQueenFirstField: el('voice-queen-first-field'),
   voiceQueenFirst: el('voice-queen-first'),
+  voiceLocalField: el('voice-local-field'),
+  voiceLocal: el('voice-local'),
   settingsApply: el('settings-apply'),
   settingsClose: el('settings-close'),
   openQr: el('open-qr'),
@@ -2796,6 +2798,7 @@ function openSettings() {
   dom.voiceMode.checked = settings.voice;
   dom.voiceEdgeMode.checked = settings.voiceEdgeLabels;
   dom.voiceQueenFirst.checked = settings.voiceQueenFirst;
+  dom.voiceLocal.checked = settings.voiceLocal;
   updateVoiceSubOptions();
   dom.debugMode.checked = settings.debug;
   dom.debugExtended.checked = settings.debugExtended;
@@ -2939,6 +2942,7 @@ dom.settingsApply.addEventListener('click', () => {
   settings.voice = dom.voiceMode.checked;
   settings.voiceEdgeLabels = dom.voiceEdgeMode.checked;
   settings.voiceQueenFirst = dom.voiceQueenFirst.checked;
+  settings.voiceLocal = dom.voiceLocal.checked;
   saveSettings(settings);
   applyVoiceSetting();
   hide(dom.settingsOverlay);
@@ -3705,12 +3709,37 @@ function handleVoiceFinal(alts) {
   handleVoiceCommand(cmd, used);
 }
 
+// What the experimental on-device set-up did (see createVoiceController's
+// `local` option). Shown in the voice panel — this is the one place a tester can
+// see which parts actually took effect — and, with the extended journal on,
+// written to it so a bug report carries it too.
+function handleVoiceInfo(info) {
+  if (info.stage === 'installing') {
+    setVoiceStatus('Lade lokales Sprachpaket … (' + info.availability + ')');
+    return;
+  }
+  const mode = info.local ? 'lokal (auf dem Gerät)' : 'Server (lokal: ' + info.availability + ')';
+  const hints = info.phrases ? info.phrases + ' Hilfswörter' : 'keine Hilfswörter';
+  setVoiceStatus('Zuhören · Erkennung: ' + mode + ' · ' + hints + (info.note ? ' · ' + info.note : ''));
+  if (journalEnabled())
+    journalPush({
+      src: 'voice',
+      op: 'Erkennung',
+      lokal: info.local,
+      verfügbar: info.availability,
+      hilfswörter: info.phrases,
+      hinweis: info.note || undefined,
+    });
+}
+
 function ensureVoiceController() {
   if (voiceController || !voiceSupported()) return voiceController;
   voiceController = createVoiceController({
     onInterim: (text) => setVoiceTranscript(text),
     onFinal: (alts) => handleVoiceFinal(alts),
     onStateChange: (state) => updateVoiceListenButton(state === 'listening'),
+    local: !!settings.voiceLocal,
+    onInfo: handleVoiceInfo,
     onError: (kind) => {
       if (kind === 'not-allowed' || kind === 'service-not-allowed') {
         setVoiceStatus('Mikrofon-Zugriff verweigert.', 'warn');
@@ -3793,6 +3822,7 @@ function updateVoiceSubOptions() {
   const hidden = !(voiceAvailable() && dom.voiceMode.checked);
   dom.voiceEdgeField.hidden = hidden;
   dom.voiceQueenFirstField.hidden = hidden;
+  dom.voiceLocalField.hidden = hidden;
 }
 
 dom.voiceListen.addEventListener('click', () => {
@@ -3814,6 +3844,15 @@ dom.voiceEdgeMode.addEventListener('change', () => {
 dom.voiceQueenFirst.addEventListener('change', () => {
   settings.voiceQueenFirst = dom.voiceQueenFirst.checked;
   saveSettings(settings);
+});
+// The recogniser is configured once, when it is built, so a changed switch means
+// building a new one: stop listening and drop it; the next start makes it fresh.
+dom.voiceLocal.addEventListener('change', () => {
+  settings.voiceLocal = dom.voiceLocal.checked;
+  saveSettings(settings);
+  stopVoiceListening();
+  voiceController = null;
+  setVoiceStatus('');
 });
 
 // The ⓘ tutorial: what you can say and how the board reacts.

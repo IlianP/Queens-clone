@@ -104,6 +104,14 @@ yes; `dem`, `dann`, `dumm`, and the exclusion phrase `aus dem` no), and
 front, a clean first alternative is left alone, ties go to the recogniser's
 ranking.
 
+`voice-local.mjs` (logic) covers the experimental on-device switch in
+`createVoiceController` against a scripted fake browser — available, needs a
+download, unavailable, `available()` throwing, no such API at all, `stop()`
+during the set-up, set-up runs once — and that the switch off leaves recognition
+exactly as it was. The browser twin `tests/browser/voice-local.mjs` checks the
+settings wiring and what the voice panel reports. Neither can say whether the
+on-device model hears *better*; that needs a microphone.
+
 `stats.mjs` covers `js/stats.js`, the anonymous play counters. Two properties
 carry the feature: `statsSource` must tag an automated run as `test` (it reads
 `navigator.webdriver`, checked *before* the hostname, so a Playwright run against
