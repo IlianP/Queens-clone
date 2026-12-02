@@ -104,7 +104,7 @@ const VOICE_COLOR_WORDS = {
   'grün': 'green', gruen: 'green',
   'türkis': 'teal', tuerkis: 'teal', cyan: 'teal', mint: 'teal',
   hellblau: 'lightblue',
-  blau: 'blue',
+  blau: 'blue', dunkelblau: 'blue',
   lila: 'purple', violett: 'purple', purpur: 'purple', purple: 'purple',
   rosa: 'pink', pink: 'pink', magenta: 'pink',
   braun: 'brown', brown: 'brown',
@@ -128,7 +128,7 @@ export function coordLabel(r, c) {
 function voiceNormalize(text) {
   return String(text == null ? '' : text)
     .toLowerCase()
-    .replace(/[.,!?;:_/\\-]/g, ' ')
+    .replace(/[.,!?;:_/\\&-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -298,6 +298,29 @@ function voiceFillAction(norm) {
   return 'mark';
 }
 
+// A word made only of column letters, 2–4 of them ("kl", "klm"): spoken letters
+// the recogniser glued together. Only ever consulted where a column is expected.
+// Never a word the grammar already knows, whether or not it fits THIS board:
+// "dann" / "dame" are made of column letters too, and "ka" / "em" are column
+// aliases whose column simply doesn't exist on a small board (voiceCol drops
+// those) — reading any of them as letters would mark columns nobody asked for.
+function voiceIsColumnRun(tok) {
+  if (!/^[a-n]{2,4}$/.test(tok)) return false;
+  const has = (o) => Object.prototype.hasOwnProperty.call(o, tok);
+  return !(
+    has(VOICE_COL_WORDS) ||
+    has(VOICE_NUM_WORDS) ||
+    has(VOICE_COLOR_WORDS) ||
+    VOICE_COLUMN_WORDS.has(tok) ||
+    VOICE_ROW_WORDS.has(tok) ||
+    VOICE_REGION_WORDS.has(tok) ||
+    VOICE_EXCLUDE_WORDS.has(tok) ||
+    VOICE_KNOWN_WORDS.has(tok) ||
+    VOICE_KNOWN_RE.test(tok) ||
+    voiceIsQueenSoundalike(tok)
+  );
+}
+
 // Scan tokens into fill selectors, each one of:
 //   { kind:'col', v } | { kind:'row', v } | { kind:'color', name } |
 //   { kind:'regionAt', row, col }
@@ -345,6 +368,14 @@ function voiceScanSelectors(tokens, N) {
     if (unit === 'col') {
       const c = voiceCol(tok, N);
       if (c !== null) specs.push({ kind: 'col', v: c });
+      else if (voiceIsColumnRun(tok)) {
+        // "Spalten KL und m" / "KLM": the recogniser writes spoken letters as one
+        // word. Not a known column word, so read it as the letters it is made of.
+        for (const ch of tok) {
+          const cc = voiceCol(ch, N);
+          if (cc !== null) specs.push({ kind: 'col', v: cc });
+        }
+      }
     } else if (unit === 'row') {
       const n = voiceNum(tok, N);
       if (n !== null) specs.push({ kind: 'row', v: n - 1 });
@@ -509,6 +540,7 @@ function voiceTokenKnown(tok, N) {
     VOICE_EXCLUDE_WORDS.has(tok) ||
     VOICE_KNOWN_WORDS.has(tok) ||
     VOICE_KNOWN_RE.test(tok) ||
+    voiceIsColumnRun(tok) ||
     voiceIsQueenSoundalike(tok)
   );
 }

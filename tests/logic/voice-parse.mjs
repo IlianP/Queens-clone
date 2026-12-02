@@ -364,6 +364,44 @@ check(
   })()
 );
 
+// --- Column letters glued into one word after "Spalte" (reported from play). ---
+// "Punkte Spalten KL und m außer dunkelblau grau und grün" set only column M's dots
+// (the glued "KL" matched nothing), a variant with "KLM" set none, and "kl&m" carries
+// a character that separated nothing. The reported board is 13x13.
+{
+  const COLS_KLM = [10, 11, 12];
+  const cols = (c) => c.include.filter((x) => x.kind === 'col').map((x) => x.v);
+  const colours = (c) => c.exclude.filter((x) => x.kind === 'color').map((x) => x.name);
+  for (const t of [
+    'Punkte Spalten KL und m außer dunkelblau grau und grün',
+    'Punkte Spalten KLM außer dunkelblau grau und grün',
+    'Punkte Spalten kl&m außer dunkelblau-grau und grün',
+    'Punkte Spalten kl&m außer dunkelblau grau und grün',
+  ]) {
+    const c = parseVoiceCommand(t, 13);
+    check(
+      `reported: "${t}" → mark fill of columns K L M, except blue/gray/green`,
+      c.type === 'fill' && c.action === 'mark' && JSON.stringify(cols(c)) === JSON.stringify(COLS_KLM) &&
+        JSON.stringify(colours(c)) === '["blue","gray","green"]'
+    );
+  }
+  check('"dunkelblau" is the dark blue', parseVoiceCommand('Punkte Region dunkelblau', 13).include[0].name === 'blue');
+  check('"Spalte ab" → columns A and B', JSON.stringify(cols(parseVoiceCommand('Punkte Spalte ab', 8))) === '[0,1]');
+  check('a known column word still wins over the letter-run reading ("be" = B)', JSON.stringify(cols(parseVoiceCommand('Punkte Spalte be', 8))) === '[1]');
+  // Review findings on the PR: the letter-run reading must not touch grammar words.
+  check('"Spalte B und dann C" keeps only B and C ("dann" is a filler, not D-A-N-N)', JSON.stringify(cols(parseVoiceCommand('Punkte Spalte B und dann C', 8))) === '[1,2]');
+  {
+    const c = parseVoiceCommand('Damen Spalte B Dame', 8);
+    check('"Spalte B Dame" is a queen fill of B only', c.type === 'fill' && c.action === 'queen' && JSON.stringify(cols(c)) === '[1]');
+  }
+  check('a column alias that does not exist on this board is ignored, not spelled out ("ka" on 8)', parseVoiceCommand('Punkte Spalte ka', 8).type === 'none');
+  check('… likewise "em" on 12', parseVoiceCommand('Punkte Spalte em', 12).type === 'none');
+  check('the alias still works where its column exists ("ka" on 13 → K)', JSON.stringify(cols(parseVoiceCommand('Punkte Spalte ka', 13))) === '[10]');
+  check('letters beyond the board are dropped, not misfired ("Spalte kl" on 8)', parseVoiceCommand('Punkte Spalte kl', 8).type === 'none');
+  check('"&" separates like a space: "C4&B1" → two cells', batchIs(parseVoiceCommand('C4&B1', 8), 'toggle', [[3, 2], [0, 1]]));
+  check('unknown-token count: a glued column run is known', voiceUnknownTokens('Punkte Spalten KL und m', 13).length === 0);
+}
+
 // --- Kölner Phonetik: pinned to published reference values. ---
 check('phonetik: Wikipedia → 3412', colognePhonetic('Wikipedia') === '3412');
 check('phonetik: Müller-Lüdenscheidt → 65752682', colognePhonetic('Müller-Lüdenscheidt') === '65752682');
