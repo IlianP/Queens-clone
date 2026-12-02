@@ -99,93 +99,48 @@ the no-freebies signature. Don't "fix" that by raising easy's floor; it silently
 converts easy into medium. For strips the same mechanism has no escape hatch:
 its floor is what *makes* the look, so it has no easy boards at all.
 
-### The strips style (screenshot C)
+### The strips style (screenshot C) — condensed
 
-**Removed from play (2026-10, owner's call): too easy.** The 1-wide segments let
-a player strike whole rows and columns at a glance, so every board ran on the
-same one-sided reasoning — the technique mix below already said so (confinement
-37 % of steps, crowding ~0 %). It is now an *experimental* style like `quilt` /
-`voronoi`: still reachable via `generatePuzzle(N, d, { style: 'strips' })`, still
-measured (`tools/compare-styles.mjs`, screenshot C, `tests/logic/strips-style.mjs`),
-still buildable as a `--style strips` trial bundle, but never drawn by
-`stylesFor` / `mixFor`, and no pool holds a strips board (the builder no longer
-accepts the style; `tools/verify-levels.mjs` fails a strips tag;
-`tests/logic/shipped-styles.mjs` pins it in CI). The pools were refilled to 50
-with `generate-levels.mjs --style mixed --top-up`, which keeps every existing
-board of a style the bucket still has and generates only the gap. The rest of
-this section is the construction's history and still accurate as such — but its
-speed no longer carries sizes 13/14, see "Board sizes above 12".
+_This section used to be ~90 lines of construction history. It is condensed to what still matters for a style that is no longer shipped; the full text is in the git history of this file (and of `CLAUDE.md` before the split)._
 
-A third screenshot showed something neither style produces: on an 8×8, **seven of
-the eight colours were straight one-cell-wide segments** (one 1×5, two 1×2, two
-1×3, two 1×4) and the eighth was a single amorphous background covering **64%**
-of the grid. That is not "blocky with longer runs" — scanned across the 1760
-boards the pools held before this style existed, "N-1 regions are strips" was
-true of **0.15% of blocky boards and of no organic board at all**, and the
-observed maximum strip share was 0.80·N against the screenshot's 0.875·N. A rare
-draw of an existing style is a tuning question; a shape that never appears is a
-construction question, which is why `growRegionsStrips` exists rather than
-another knob on `growRegionsBlocky`.
+**Removed from play (2026-10, owner's call): too easy.** The 1-wide segments let a
+player strike whole rows and columns at a glance, so every board ran on the same
+one-sided reasoning (confinement 37 % of steps, crowding ~0 %). It is now an
+*experimental* style like `quilt` / `voronoi`: reachable via
+`generatePuzzle(N, d, { style: 'strips' })`, still measured
+(`tools/compare-styles.mjs`, `tests/logic/strips-style.mjs`), but never drawn by
+`stylesFor` / `mixFor`; no pool holds a strips board (the builder no longer accepts
+the style, `tools/verify-levels.mjs` fails a strips tag, `shipped-styles.mjs` pins
+it in CI). Pools were refilled with `generate-levels.mjs --style mixed --top-up`,
+which keeps every existing board of a style the bucket still has.
 
-It inverts the usual job. The other two decide where borders run; this one
-decides how much board is *not* a border:
+**Why it needed its own grower.** Screenshot C showed an 8×8 whose seven of eight
+colours were straight one-cell-wide segments around one amorphous background
+(64 % of the grid). Across the 1760 pool boards then in existence, "N-1 regions
+are strips" was true of 0.15 % of blocky boards and of no organic board — a rare
+draw is a tuning question, a shape that never appears is a *construction* question.
 
-1. seed every region at its queen, pick one at random to be the background,
-2. grow each of the other N-1 into a straight segment along one axis, round-robin
-   to per-strip caps drawn around a mean (so lengths come out mixed, like the
-   screenshot's 2,2,3,3,4,4,5), and
-3. give every remaining cell to the background.
+**Construction.** Seed every region at its queen; pick one as the background; grow
+each other region into a straight segment along one axis, round-robin to caps drawn
+around a mean; give every remaining cell to the background. The background is
+"every cell no strip claimed", so it stays contiguous exactly while the free cells
+plus its seed stay connected — checking that after each claim is a local veto that
+lifts the build success rate from ~10 % to ~100 % (no retry loop).
 
-**The invariant that makes it cheap**: the background is "every cell no strip
-claimed", so it is contiguous exactly when the still-free cells plus its own seed
-stay connected. Checking that after each single claim turns "grow a board, test
-it, throw it away" into a local veto — the build success rate goes from ~10% to
-~100%, and it is why this grower has no retry loop.
+**Its own uniqueness repair.** `makeUnique` moves a cell into an arbitrary
+neighbouring region, which bends a segment into an L. `makeUniqueStrips` kills an
+alternate solution only by shape-preserving moves: *grow* (a background cell that
+continues a strip's line joins it) and *shrink* (a strip's end cell goes to the
+background). Routing strips through `makeUnique` still gives valid boards that
+quietly stop looking like this — which `strips-style.mjs` fails on.
 
-**It needs its own uniqueness repair.** `makeUnique` buys uniqueness by moving a
-cell into an *arbitrary* neighbouring region, which bends a segment into an L and
-destroys the whole point. `makeUniqueStrips` kills an alternate solution the same
-way — every solution holds exactly one queen per region, so a second S2 queen in
-any region invalidates S2 — but only via two shape-preserving moves: **grow** (a
-background cell that continues a strip's line joins that strip; tried first
-because it makes the board tighter) and **shrink** (a strip's end cell goes to the
-background). Routing strips back through `makeUnique` would still produce valid,
-unique, fair boards — they would just quietly stop looking like this, which is
-exactly what `tests/logic/strips-style.mjs` fails on.
-
-Three consequences worth knowing before tuning anything:
-
-- **No easy boards, ever.** With a floor of 2 no colour is down to its last cell
-  at the start, so the opening is always a line↔region confinement (medium) and
-  the naked-single reach is 0. Not one easy board in ~60k sampled across every
-  size. `generatePuzzle` still answers an easy request — honestly rated one level
-  up — and the pool builder and `randomStyle()` simply don't ask.
-- **It shifts which technique a board runs on.** Driving 8×8 boards to completion
-  with `computeHint` and classifying each step: confinement is 37% of strips
-  steps against 20–26% for organic/blocky, while crowding drops to ~0%. The
-  style's geometry *is* "region = subset of a line", which is what that technique
-  reads.
-- **It is ~20× faster than the others at size 12** (~0.1 s per accepted hard
-  board against blocky's ~2 s), because so much of the board is one region that
-  uniqueness comes almost for free. That speed is what *made* sizes above 12
-  exist; since the removal they are paid for offline by blocky instead.
-
-`stripCoverage(N)` tapers how much board the strips claim (0.55 at N≤9 down to
-0.36). It is a speed knob as much as a look one, and the taper is **not** what
-makes big boards look sparse — the construction is. Measured per accepted hard
-board:
-
-| N  | coverage 0.36 | 0.42 | 0.50 |
-|----|---------------|------|------|
-| 12 | 61 ms, share 0.73 | 118 ms, 0.71 | 240 ms, 0.70 |
-| 14 | 1.2 s, share 0.74 | 1.5 s, 0.73 | 3.0 s, 0.70 |
-
-Asking for more coverage buys ~4 points of background share for 3–4× the time,
-because 1-wide strips block each other and simply cannot cover much of a big
-board. Don't re-litigate it by raising the floor; a denser big board needs a
-different construction, not a bigger number. So the *look* is held (one dominant
-background, N-1 straight segments), not the screenshot's exact 64%, and a 14×14
-reads sparser than the 8×8 it came from.
+**Consequences worth knowing.** No easy boards, ever (a floor of 2 means no colour
+starts on its last cell, so the opening is always confinement). Confinement is 37 %
+of steps against 20–26 % for organic/blocky. It was ~20× faster than the others at
+size 12, which is what made sizes 13/14 exist; blocky pays for them offline now.
+`stripCoverage(N)` is a speed knob more than a look knob — asking for more coverage
+buys ~4 points of background share for 3–4× the time, so don't re-litigate it by
+raising the floor; a denser big board needs a different construction.
 
 ### Mixing the styles (what the pools actually serve)
 
