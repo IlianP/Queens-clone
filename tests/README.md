@@ -17,7 +17,7 @@ change to `js/solver.js`, `js/generator.js`, `js/hint.js`, or `js/game.js`.
 node tests/logic/hint-solve.mjs
 ```
 
-`hint-solve.mjs` is the smoke test `CLAUDE.md` describes: it generates puzzles
+`hint-solve.mjs` is the smoke test `CLAUDE.md` ("Run it locally") describes: it generates puzzles
 across sizes/difficulties and solves each one **purely by applying `computeHint`
 repeatedly**, asserting all `N` queens land on the unique solution. If the
 generator, solver and hint engine ever drift apart, the solve stalls and the
@@ -401,7 +401,7 @@ screen, and that the link under it points at the shared address. What the code
 *encodes* is `logic/qr-code.mjs`'s job.
 
 `blocky-style.mjs` covers the `blocky` region-growth style in `js/generator.js`
-(see `../CLAUDE.md` → "Region-growth styles"). It generates blocky boards across
+(see `../docs/board-generation.md`). It generates blocky boards across
 sizes/difficulties and asserts the invariants that matter regardless of how a
 board *looks*: every region contiguous and non-empty, exactly one solution, a
 rating the hint engine can explain (never level 3), hint-solvable end to end,
@@ -410,8 +410,8 @@ singles alone. That last pair is the regression to fear: the uniqueness repair
 moves cells *out* of regions, so without its `minSize` guard it quietly undoes
 the size floor the style depends on.
 
-`strips-style.mjs` is its counterpart for the `strips` style (same CLAUDE.md
-section). It asserts the same invariants plus the one the style *is*: exactly
+`strips-style.mjs` is its counterpart for the `strips` style (same
+`../docs/board-generation.md` section). It asserts the same invariants plus the one the style *is*: exactly
 `N-1` regions are straight one-cell-wide segments and the one that isn't is the
 biggest. That is the regression to fear here — `makeUnique`, the repair the other
 two styles use, bends a segment into an L to buy uniqueness, so a refactor
@@ -423,7 +423,7 @@ via `lib/board-checks.mjs`; `hint-solve.mjs` keeps its own drive loop on purpose
 (it is the CI smoke test and is written to read as "this is what a player does").
 
 `frame-style.mjs` is the third of the per-style tests, for the newest shipped
-style (`../CLAUDE.md` → "Region-growth styles"). Same invariants as its two
+style (`../docs/board-generation.md`). Same invariants as its two
 siblings, plus two things only it can check. The look is asserted on the
 **sample's mean `edgeBound`**, not per board: the frame signature is a per-board
 yes/no that any single board may legitimately miss (measured hit rates run

@@ -204,7 +204,7 @@ for (const { label, viewport, touch, sees } of [
   await page.close();
 }
 
-// ---------- the hint has to fit; French/Russian run longest (see CLAUDE.md)
+// ---------- the hint has to fit; French/Russian run longest (see docs/i18n.md)
 for (const locale of ['fr-FR', 'ru-RU']) {
   const { page } = await open({ width: 360, height: 640 }, { locale });
   await page.locator('#open-settings').click();

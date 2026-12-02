@@ -1,5 +1,5 @@
-// Precompute the puzzle pools served by js/levels.js (see CLAUDE.md →
-// "Rätsel-Pools"). For every (size, difficulty) bucket this keeps generating
+// Precompute the puzzle pools served by js/levels.js (see docs/board-generation.md,
+// "Precomputed level pools"). For every (size, difficulty) bucket this keeps generating
 // until it has `--count` puzzles that match the target difficulty EXACTLY
 // (generatePuzzle alone is best-effort and may return a near miss), are unique
 // solutions (re-verified), and are no D4 rotation/mirror of one another.
@@ -14,7 +14,7 @@
 // straight borders and one big background region, 'frame' the outer-ring look,
 // and 'mixed' fills each bucket from every style that bucket HAS (see `mixFor`),
 // so ONE pool serves every look (each entry is tagged with the style it grew in).
-// 'strips' is no longer shipped (see CLAUDE.md → "The strips style"), so it is
+// 'strips' is no longer shipped (see docs/board-generation.md, "The strips style"), so it is
 // not offered here.
 //
 // --top-up (mixed only) keeps the boards a bucket already holds, drops entries

@@ -139,7 +139,7 @@ function growRegions(N, cols, rng, balance = 0.85) {
   return region;
 }
 
-// Alternative region growth: the "blocky" style (see CLAUDE.md → "Level-Stile").
+// Alternative region growth: the "blocky" style (see docs/board-generation.md).
 // Instead of claiming ONE cell per step it annexes a straight SEGMENT — a run of
 // up to `maxRun` free cells in one direction — which is what produces the long
 // straight borders and rectangle-ish regions of a hand-designed-looking board.
@@ -240,8 +240,8 @@ function growRegionsBlocky(
   return region;
 }
 
-// Third region growth: the "strips" style (see CLAUDE.md → "Region-growth
-// styles"). It comes from a LinkedIn screenshot whose signature neither of the
+// Third region growth: the "strips" style (see docs/board-generation.md, "The strips
+// style"). It comes from a LinkedIn screenshot whose signature neither of the
 // two styles above reproduces: on that 8x8 board SEVEN of the eight colours were
 // straight, one-cell-wide segments (a 1x2 up to a 1x5), and the eighth was one
 // amorphous background covering 64% of the grid. Measured over the 1760 shipped

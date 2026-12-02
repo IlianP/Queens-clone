@@ -1,11 +1,11 @@
 // Bundle the app into ONE self-contained HTML file, for publishing as an
-// Artifact so a branch can be tested on a phone (see CLAUDE.md → "Testing a
-// branch on mobile"). Generated FROM the real sources so it mirrors the branch.
+// Artifact so a branch can be tested on a phone (see docs/mobile-testing.md).
+// Generated FROM the real sources so it mirrors the branch.
 //
 //   node tools/build-artifact.mjs [output.html] [--style blocky|organic|frame]
 //
 // --style blocky|organic|frame builds a *trial* bundle of one region-growth
-// style (see CLAUDE.md → "Region-growth styles") without touching what the site
+// style (see docs/board-generation.md) without touching what the site
 // serves: it
 // embeds the `levels/<N>-<difficulty>-blocky.json` pools under the plain keys
 // js/levels.js looks up, and makes both generation paths — the worker and
@@ -31,7 +31,7 @@ const style = styleIdx >= 0 ? argv[styleIdx + 1] : 'mixed';
 // The experimental styles (docs/board-styles.md) can be trialled too — that is
 // step 7 of the evaluation recipe, and the only step a number cannot do. They
 // have no pools by design, which is handled below.
-// 'strips' sits here since it stopped being shipped (too easy — see CLAUDE.md).
+// 'strips' sits here since it stopped being shipped (too easy — see docs/board-generation.md).
 const EXPERIMENTAL = ['quilt', 'voronoi', 'strips'];
 const SHIPPED = ['organic', 'blocky', 'frame'];
 if (![...SHIPPED, ...EXPERIMENTAL, 'mixed'].includes(style)) {

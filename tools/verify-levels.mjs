@@ -11,7 +11,7 @@
 // explainable techniques, and no two pool entries are D4 copies of each other.
 // Per transform: validity, uniqueness and rating survive all 8 symmetries.
 // Per bucket: one random (puzzle, transform) is solved end-to-end purely by
-// applying computeHint — the smoke test CLAUDE.md prescribes.
+// applying computeHint — the smoke test CLAUDE.md prescribes ("Run it locally").
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join } from 'node:path';

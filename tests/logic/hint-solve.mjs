@@ -2,7 +2,7 @@
 //
 //   node tests/logic/hint-solve.mjs
 //
-// The invariant it guards is the one from CLAUDE.md: for every generated
+// The invariant it guards is the one from CLAUDE.md ("Run it locally"): for every generated
 // puzzle, a human following ONLY the hint engine must be able to solve it. So
 // we generate puzzles and drive them exactly as a player would — repeatedly ask
 // computeHint for the next deduction, apply it, and assert all N queens land on
@@ -17,7 +17,7 @@ import { generatePuzzle } from '../../js/generator.js';
 import { computeHint } from '../../js/hint.js';
 
 // Each entry is [size, difficulty, howManyPuzzles]. Size 12 is hard-only by
-// design (see CLAUDE.md), so it appears only with 'hard'.
+// design (see docs/board-generation.md), so it appears only with 'hard'.
 const CASES = [
   [6, 'easy', 3],
   [7, 'medium', 3],

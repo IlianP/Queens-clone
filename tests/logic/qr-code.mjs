@@ -1,5 +1,5 @@
 // The share dialog shows a *pre-rendered* QR code: index.html carries the SVG
-// as plain markup and the app ships no QR generator (see CLAUDE.md → "Sharing").
+// as plain markup and the app ships no QR generator (see docs/ui-notes.md, "Sharing").
 // That makes the code a piece of data nobody looks at again — and a QR nobody
 // can read is invisibly broken, because it still looks like a QR code.
 //

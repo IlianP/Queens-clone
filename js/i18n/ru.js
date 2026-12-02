@@ -104,7 +104,6 @@ export const I18N_RU = {
   // alone). Two presentations, one number — both are handed the same hintPenalty(N), so
   // the label, the animation and the score cannot quote different figures.
   'ui.hint.cost': ({ seconds }) => `+${seconds} с`,
-  'ui.hint.costLabel': ({ seconds }) => `(+${seconds} с)`,
   'ui.hint.title': ({ seconds }) =>
     `Новая подсказка добавляет ${ruPlural(seconds, 'секунду', 'секунды', 'секунд')} к твоему времени — по три секунды за строку. Открыть ту же подсказку ещё раз — бесплатно.`,
   'ui.undo': '↶ Отменить',
