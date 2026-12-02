@@ -49,8 +49,8 @@ Run these after touching:
 | a region grower or `tools/lib/board-metrics.mjs` | `blocky-style` / `frame-style` / `strips-style` / `style-metrics` (all `tests/logic/`) |
 | any UI string | `node tests/logic/verify-i18n.mjs` |
 | `js/voice.js` | `node tests/logic/voice-parse.mjs`, `voice-local.mjs`; browser: `voice-mode.mjs`, `voice-local.mjs` |
-| `js/highscores.js` | `percentile.mjs`, `placeholder-names.mjs`; browser `win-feedback.mjs` |
-| `js/leaderboard.js` or `docs/leaderboard-setup.sql` | `leaderboard-period.mjs`, `player-rank.mjs`; the SQL files in `tests/sql/` (throwaway local Postgres only — header of each file) |
+| `js/highscores.js` | `percentile.mjs`, `placeholder-names.mjs`, `player-stats.mjs`; browser `win-feedback.mjs`, `player-card.mjs` |
+| `js/leaderboard.js` or `docs/leaderboard-setup.sql` | `leaderboard-period.mjs`, `player-rank.mjs`, `player-stats.mjs`; the SQL files in `tests/sql/` (throwaway local Postgres only — header of each file) |
 | `js/stats.js` | `node tests/logic/stats.mjs` |
 | the win card / `.win-card` CSS | `node tests/browser/win-card-layout.mjs` |
 | the weekly report or its workflow | `report-target.mjs`, `close-older-reports.mjs`, `weekly-report.mjs` |
@@ -92,7 +92,7 @@ puzzle solution is `cols[r]` = the column of the queen in row `r`.
 | `js/game.js` | `Game` class: interactive state, quick-mode auto-marks, conflict + dead-unit (region/row/column) + win detection, and `hasError(solution)` — the pure yes/no behind the "Prüfen" status (rules + solution-aware, reveals no position) |
 | `js/hint.js` | `computeHint(...)` → the simplest next deduction as structured data the UI renders and explains |
 | `js/highscores.js` | Score model (`computeScore` = time + hint penalty; mistakes are counted, not charged) + local top list (`MAX_LOCAL_ENTRIES` = 50) per `(size, difficulty)` in `localStorage`, plus the **solve history** behind the relative feedback (`recordSolve` / `getPersonalStats` / `percentileBetter` / `globalPercentile`); pure logic. History entries are **dated** (`[score, at]`, or a bare `score` for the undated ones — see "Time in the score data") |
-| `js/leaderboard.js` | Optional global leaderboard via Supabase REST; **network layer**, no DOM. Reads (`fetchTopScores` — optional `{ since }` window, `created_at` per row — `fetchBucketCounts`, and `fetchPlayerRank` — the rank among **players** rather than entries) fail soft to `null` (offline/unconfigured/CSP/SQL-not-re-run) so the game stays local-only — mirrors `drawLevel`'s fallback. `submitScore` fails soft too, but to `{ failed: true, attempts }` rather than a bare `null`, so a caller can tell *why* — `attempts` is every `rpcOnce()` try (HTTP status / retriable / error text); `main.js`'s `copySubmitFailureDebug` is the consumer |
+| `js/leaderboard.js` | Optional global leaderboard via Supabase REST; **network layer**, no DOM. Reads (`fetchTopScores` — optional `{ since }` window, `created_at` and `games` per row — `fetchBucketCounts`, `fetchPlayerRank` — the rank among **players** rather than entries — and `fetchPlayerStats` behind the player card) fail soft to `null` (offline/unconfigured/CSP/SQL-not-re-run) so the game stays local-only — mirrors `drawLevel`'s fallback. `submitScore` fails soft too, but to `{ failed: true, attempts }` rather than a bare `null`, so a caller can tell *why* — `attempts` is every `rpcOnce()` try (HTTP status / retriable / error text); `main.js`'s `copySubmitFailureDebug` is the consumer |
 | `js/i18n.js` | Translation layer: `t(key, params)`, `resolveLanguage`, the pack registry. **Pure** — no DOM, no browser globals at import time, so Node can import it (`js/hint.js` depends on it and the logic tests import that). Mirrors the audio/voice/leaderboard layering |
 | `js/i18n/en.js`, `de.js`, `fr.js`, `es.js`, `pt.js`, `ru.js` | The language packs. Flat `key → string \| (params) => string` maps, one identical key set per language — `tests/logic/verify-i18n.mjs` fails CI otherwise. Each pack owns its own plural/ordinal/percent helpers and its own noun choices; every pack pins the piece to the local name of the *n*-queens problem (`dame` / `reina` / `rainha` / `ферзь`). See "Grammar lives in the pack" below for what that buys |
 | `js/settings.js` | Preferences (language/size/difficulty/quick mode/debug/sound/theme/voice) + last nickname in `localStorage` — highscores live in their own key; no live game state is persisted. Settings sub-options sit in a `.sub-options` group under their parent switch (Voice Mode's three in a `<details>` fold, Debug's one in a plain group) and the **group** hides via the `hidden` attribute — `.sub-options[hidden]` / `.field[hidden]` must win over their `display` rules, or they'd stay visible |
@@ -240,7 +240,10 @@ round; the doc behind it has the reasoning, the measurements and the history.
   (`queens_best_only_from()`, whole bucket, both tabs) it is **one row per
   player**. A typed placeholder ("Anonym", …) is stored empty on both sides
   (`sanitizeName` / `queens_clean_name`, kept in step by `placeholder-names.mjs`)
-  — anonymous rows are never merged. Two thresholds for two units (`MIN_GLOBAL_FOR_PERCENTILE` vs
+  — anonymous rows are never merged. In a global list a named player's name
+  opens the **player card** (`player_stats`, `stripLayout`; last played as a
+  *day* only, never a time) and `top_scores().games` drives the "×N" badge.
+  Two thresholds for two units (`MIN_GLOBAL_FOR_PERCENTILE` vs
   `…_PLAYERS_…`).
 - Relative feedback uses a second store (`queens-clone-solves`); reconcile it with
   the top list only through `mergeSolveSamples` — **never concatenate**. Time-based

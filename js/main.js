@@ -34,6 +34,9 @@ import {
   MAX_LOCAL_ENTRIES,
   hintPenalty,
   checkPenalty,
+  stripLayout,
+  medianOf,
+  STRIP_MIN_GAMES,
 } from './highscores.js';
 import {
   leaderboardConfigured,
@@ -41,6 +44,7 @@ import {
   fetchTopScores,
   fetchBucketCounts,
   fetchPlayerRank,
+  fetchPlayerStats,
 } from './leaderboard.js';
 import { bumpStat } from './stats.js';
 import {
@@ -187,6 +191,23 @@ const dom = {
   settingsClose: el('settings-close'),
   openQr: el('open-qr'),
   qrOverlay: el('qr-overlay'),
+  playerOverlay: el('player-overlay'),
+  playerName: el('player-name'),
+  playerPlace: el('player-place'),
+  playerClose: el('player-close'),
+  playerStatus: el('player-status'),
+  playerBody: el('player-body'),
+  playerGames: el('player-games'),
+  playerGamesSub: el('player-games-sub'),
+  playerBest: el('player-best'),
+  playerTypical: el('player-typical'),
+  playerTypicalSub: el('player-typical-sub'),
+  playerStripWrap: el('player-strip-wrap'),
+  playerStrip: el('player-strip'),
+  playerStripNote: el('player-strip-note'),
+  playerSlower: el('player-slower'),
+  playerFew: el('player-few'),
+  playerFoot: el('player-foot'),
   qrClose: el('qr-close'),
   voicePanel: el('voice-panel'),
   voiceListen: el('voice-listen'),
@@ -1232,7 +1253,11 @@ const FRESH_MS = 7 * 24 * 60 * 60 * 1000;
 // the global leaderboard, so they go in with textContent (never innerHTML) to
 // keep untrusted text inert. highlightIdx (0-based) marks the player's own row.
 // `size` prices the check surcharge in the row tooltip (entries don't carry it).
-function renderScoreList(container, entries, highlightIdx = -1, size = 0) {
+// `player` ({ size, difficulty }) marks a GLOBAL list: there a named row's name
+// becomes a button that opens the player card, and a player with more than one
+// game in the slice gets a "×N" badge. Local lists pass nothing — every row in
+// them is the player's own.
+function renderScoreList(container, entries, highlightIdx = -1, size = 0, player = null) {
   container.innerHTML = '';
   if (!entries || entries.length === 0) {
     const empty = document.createElement('div');
@@ -1263,11 +1288,36 @@ function renderScoreList(container, entries, highlightIdx = -1, size = 0) {
     rank.textContent = `${i + 1}.`;
     const name = document.createElement('span');
     name.className = 'score-name';
-    name.textContent = e.name || t('score.anonymous');
+    const shownName = e.name || t('score.anonymous');
+    if (player && e.name) {
+      // A named player in a global list: tap the name for their card. An
+      // anonymous row stays plain text — it belongs to nobody in particular.
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'score-name-btn';
+      btn.textContent = shownName;
+      btn.setAttribute('aria-label', t('player.open', { name: shownName }));
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        openPlayerCard(player.size, player.difficulty, e.name);
+      });
+      name.appendChild(btn);
+    } else {
+      name.textContent = shownName;
+    }
     const val = document.createElement('span');
     val.className = 'score-val';
     val.textContent = fmtTime(e.score);
     row.append(rank, name);
+    if (player && e.name && e.games > 1) {
+      const games = document.createElement('span');
+      games.className = 'score-games';
+      games.textContent = `×${e.games}`;
+      games.title = t('score.gamesAria', { n: e.games });
+      games.setAttribute('aria-label', games.title);
+      row.classList.add('has-games');
+      row.appendChild(games);
+    }
     if (at != null) {
       const age = document.createElement('span');
       age.className = 'score-age' + (now - at < FRESH_MS ? ' fresh' : '');
@@ -1290,6 +1340,136 @@ function renderScoreList(container, entries, highlightIdx = -1, size = 0) {
   }
   scrollRowIntoView(container, highlightIdx);
 }
+
+// ---------- Player card ----------
+// A tap on a name in a global list opens that player's numbers in this bucket
+// (player_stats, docs/leaderboard-setup.sql 5d): games here and in total, best,
+// typical time (median) and the time strip. Since a mature list shows one row
+// per player, this is where the effort of a regular becomes visible again.
+// Every failure — offline, an un-migrated server, an unknown name — ends in one
+// quiet line in the card, never an error. A stale answer (the player tapped
+// another name meanwhile, or closed it) is dropped by the request counter.
+let playerCardSeq = 0;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+async function openPlayerCard(size, difficulty, name) {
+  const seq = ++playerCardSeq;
+  dom.playerName.textContent = name;
+  dom.playerPlace.textContent = bucketLabel(size, difficulty);
+  dom.playerBody.hidden = true;
+  dom.playerStatus.hidden = false;
+  dom.playerStatus.textContent = t('player.loading');
+  show(dom.playerOverlay);
+  dom.playerClose.focus({ preventScroll: true });
+  const stats = await fetchPlayerStats(size, difficulty, name);
+  if (seq !== playerCardSeq || dom.playerOverlay.hidden) return;
+  if (!stats) {
+    dom.playerStatus.textContent = t('player.unreachable');
+    return;
+  }
+  renderPlayerCard(stats, size, difficulty);
+}
+
+function closePlayerCard() {
+  playerCardSeq++; // drop any answer still on its way
+  hide(dom.playerOverlay);
+}
+
+function renderPlayerCard(stats, size, difficulty) {
+  const { games, best, median, rank, players, totalGames, boards, lastDay, scores } = stats;
+  dom.playerPlace.textContent =
+    rank != null && players != null
+      ? `${t('player.place', { rank, total: players })} · ${bucketLabel(size, difficulty)}`
+      : bucketLabel(size, difficulty);
+  dom.playerGames.textContent = String(games);
+  dom.playerGamesSub.textContent =
+    totalGames != null && totalGames > games ? t('player.gamesTotal', { n: totalGames }) : t('player.gamesOnlyHere');
+  dom.playerBest.textContent = fmtTime(best);
+  const hasStrip = games >= STRIP_MIN_GAMES && scores.length >= STRIP_MIN_GAMES;
+  const typical = hasStrip && median != null ? median : null;
+  dom.playerTypical.textContent = typical != null ? fmtTime(typical) : '–';
+  dom.playerTypicalSub.textContent = typical != null ? t('player.typicalSub') : t('player.typicalFew');
+
+  dom.playerStrip.innerHTML = '';
+  // The server sends at most the latest 500 scores, while best and median cover
+  // every game. A strip over that sample must not borrow the all-time markers:
+  // its green dot is the all-time best only if that game is in the sample, its
+  // dashed line is the SAMPLE's median, and a caption says which games it shows.
+  const partial = scores.length < games;
+  const layout = hasStrip ? stripLayout(scores, { best }) : null;
+  dom.playerStripWrap.hidden = !layout;
+  dom.playerFew.hidden = !!layout;
+  dom.playerStripNote.hidden = !(layout && partial);
+  if (layout && partial) dom.playerStripNote.textContent = t('player.stripRecent', { n: scores.length });
+  if (layout) {
+    renderTimeStrip(layout, partial ? medianOf(scores) : typical);
+    dom.playerStrip.setAttribute('aria-label', t('player.stripAria', { n: scores.length }));
+    dom.playerSlower.textContent = layout.over > 0 ? t('player.slowerOver', { n: layout.over }) : t('player.slower');
+  } else {
+    dom.playerFew.textContent = t('player.few', { n: games });
+  }
+
+  // "Zuletzt gespielt vor 3 Tagen": the server sends only the DAY, so the age is
+  // counted in whole days (0 = today) and phrased by the pack's relative format.
+  const parts = [];
+  if (lastDay != null) {
+    const now = new Date();
+    const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const days = Math.max(0, Math.round((today - lastDay) / DAY_MS));
+    const age = days < 1 ? { value: 0, unit: 'day' } : ageParts(days * DAY_MS);
+    parts.push(t('player.last', { ago: t('score.age', age) }));
+  }
+  if (boards != null && boards > 1) parts.push(t('player.boards', { n: boards }));
+  dom.playerFoot.textContent = parts.join(' · ');
+  dom.playerFoot.hidden = parts.length === 0;
+
+  dom.playerStatus.hidden = true;
+  dom.playerBody.hidden = false;
+}
+
+// Draw stripLayout()'s result: baseline, ticks, the typical-time line and one
+// dot per game. Plain elements positioned in percent, so the strip follows the
+// card's width; the lane offsets are fixed pixels around the centre line.
+const STRIP_CENTER_PX = 56;
+const STRIP_LANE_PX = 13;
+function renderTimeStrip(layout, typical) {
+  const strip = dom.playerStrip;
+  const pct = (x) => `${(x * 100).toFixed(2)}%`;
+  const base = document.createElement('div');
+  base.className = 'player-strip-base';
+  strip.appendChild(base);
+  for (const tick of layout.ticks) {
+    const el = document.createElement('span');
+    el.className = 'player-strip-tick';
+    el.style.left = pct(tick.x);
+    el.textContent = tick.value < 60 ? t('time.seconds', { seconds: tick.value }) : fmtTime(tick.value);
+    strip.appendChild(el);
+  }
+  if (typical != null) {
+    const x = layout.pos(typical);
+    const line = document.createElement('div');
+    line.className = 'player-strip-median';
+    line.style.left = pct(x);
+    strip.appendChild(line);
+    const label = document.createElement('span');
+    label.className = 'player-strip-median-label';
+    label.style.left = pct(Math.min(Math.max(x, 0.14), 0.86));
+    label.textContent = t('player.typicalMark', { time: fmtTime(typical) });
+    strip.appendChild(label);
+  }
+  for (const d of layout.dots) {
+    const dot = document.createElement('span');
+    dot.className = 'player-dot' + (d.best ? ' best' : d.over ? ' over' : '');
+    dot.style.left = pct(d.x);
+    dot.style.top = `${STRIP_CENTER_PX + d.lane * STRIP_LANE_PX}px`;
+    strip.appendChild(dot);
+  }
+}
+
+dom.playerClose.addEventListener('click', closePlayerCard);
+dom.playerOverlay.addEventListener('click', (e) => {
+  if (e.target === dom.playerOverlay) closePlayerCard();
+});
 
 // Bring the highlighted row into the list's scroll box, centred where possible.
 // Necessary since the lists hold up to 50 entries: an own row at rank 34 would
@@ -1561,7 +1741,7 @@ async function renderWinGlobal() {
         mistakes: pendingWin.mistakes,
       })
     : -1;
-  renderScoreList(dom.winScores, rows, mine, size);
+  renderScoreList(dom.winScores, rows, mine, size, { size, difficulty });
   if (!pendingWin.submittedGlobal) noteGlobalNotSubmitted();
 }
 
@@ -3106,7 +3286,7 @@ async function renderLb() {
     dom.lbScores.firstChild.textContent = t('global.unreachable');
     return;
   }
-  renderScoreList(dom.lbScores, rows, bestOwnRowIndex(rows, settings.nickname), size);
+  renderScoreList(dom.lbScores, rows, bestOwnRowIndex(rows, settings.nickname), size, { size, difficulty });
 }
 
 dom.openLeaderboard.addEventListener('click', () => {
@@ -3138,6 +3318,12 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!dom.tutorialWelcome.hidden) {
       answerTutorialWelcome(false);
+      return;
+    }
+    // The player card layers over the list it was opened from (win card or
+    // Bestenliste), so it takes Escape first and leaves that list open.
+    if (!dom.playerOverlay.hidden) {
+      closePlayerCard();
       return;
     }
     // The QR code layers over the settings, so it takes Escape first —

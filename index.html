@@ -334,6 +334,55 @@
       </div>
     </div>
 
+    <!-- Player card: opens from a tap on a name in a GLOBAL list (Bestenliste
+         modal or the win card's global tab) and layers above both. Filled by
+         renderPlayerCard() in main.js from player_stats (docs/leaderboard.md,
+         "The player card"); names go in with textContent only. -->
+    <div class="overlay player-overlay" id="player-overlay" hidden>
+      <div class="overlay-card player-card" role="dialog" aria-modal="true" aria-labelledby="player-name">
+        <div class="player-head">
+          <div class="player-title">
+            <h2 id="player-name"></h2>
+            <span class="player-place" id="player-place"></span>
+          </div>
+          <button class="btn icon player-close" id="player-close" type="button"
+                  data-i18n-attr="aria-label:player.close|title:player.close" aria-label="Close" title="Close">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <p class="player-status" id="player-status" hidden></p>
+        <div class="player-body" id="player-body" hidden>
+          <div class="player-tiles">
+            <div class="player-tile">
+              <span class="player-tile-label" data-i18n="player.games">Games</span>
+              <span class="player-tile-value" id="player-games"></span>
+              <span class="player-tile-sub" id="player-games-sub"></span>
+            </div>
+            <div class="player-tile best">
+              <span class="player-tile-label" data-i18n="player.best">Best</span>
+              <span class="player-tile-value" id="player-best"></span>
+              <span class="player-tile-sub" data-i18n="player.bestHere">on this board</span>
+            </div>
+            <div class="player-tile">
+              <span class="player-tile-label" data-i18n="player.typical">Typical</span>
+              <span class="player-tile-value" id="player-typical"></span>
+              <span class="player-tile-sub" id="player-typical-sub"></span>
+            </div>
+          </div>
+          <div class="player-strip-wrap" id="player-strip-wrap" hidden>
+            <p class="player-strip-note" id="player-strip-note" hidden></p>
+            <div class="player-strip" id="player-strip" role="img"></div>
+            <div class="player-strip-legend">
+              <span data-i18n="player.faster">← faster</span>
+              <span id="player-slower"></span>
+            </div>
+          </div>
+          <p class="player-few" id="player-few" hidden></p>
+          <p class="player-foot" id="player-foot"></p>
+        </div>
+      </div>
+    </div>
+
     <!-- QR share dialog: opens ON TOP of the settings (which stay behind it), so
          closing it lands back where it was opened from. The code is a fixed,
          pre-rendered SVG of the GitHub Pages address — the app ships no QR

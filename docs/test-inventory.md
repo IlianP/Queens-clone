@@ -55,6 +55,12 @@ _Moved verbatim out of `CLAUDE.md` (which now keeps only the short rules and a p
   `von 5 Spielern`; Russian at 1/2/5/21). Run it after touching
   `js/leaderboard.js`, `player_rank` in the SQL, or the `submit.donePlayers*`
   keys.
+- `tests/logic/player-stats.mjs` — the player card's pure halves:
+  `stripLayout()` (one dot per game, the axis ending at a round number past the
+  90th percentile, outliers counted and pinned right, one best dot, lanes for
+  overlaps, ticks) and the network layer (`fetchPlayerStats` parsing, the empty
+  name never sent, 404/unknown → null; `top_scores`' `games` lifted per row, null
+  on a server without it). Run it after touching `stripLayout` or those reads.
 - `tests/logic/placeholder-names.mjs` — the "Anonym" rule: every pack's
   `score.anonymous` is in `PLACEHOLDER_NAMES` (`js/highscores.js`), that list
   equals the one in `queens_clean_name()` in `docs/leaderboard-setup.sql`, all
@@ -127,6 +133,13 @@ _Moved verbatim out of `CLAUDE.md` (which now keeps only the short rules and a p
   buckets untouched) and `queens_clean_name` storing a typed placeholder empty;
   checked to fail with the threshold raised. Run it after any change to
   sections 3b, 5 or 5a.
+- `tests/sql/player-stats.sql` — `player_stats()` and `top_scores().games`
+  against the same kind of **throwaway** local Postgres: games / best / median /
+  rank / players / total games / boards with case-insensitive names, the
+  player's own scores in order, `last_day` a **date** (no time of day leaves the
+  server), no row for an empty, null or unknown name, and `games` counted per
+  player in the shown slice (window included; anonymous always 1). Run it after
+  any change to section 5 or 5d.
 - `tests/sql/check-penalty.sql` — the check surcharge on the server, against the
   same kind of **throwaway** local Postgres: `queens_check_penalty` is one second
   per row, the eight-argument `submit_score` stores `checks` and scores them, the
@@ -160,6 +173,13 @@ _Moved verbatim out of `CLAUDE.md` (which now keeps only the short rules and a p
   a second one, `win.tip.again`, on the 5th solve while still on the default
   size/difficulty — counted from the solve history, so pre-existing players
   aren't greeted as newcomers).
+- `tests/browser/player-card.mjs` — the player card and "×N" badge as seen:
+  a named row's name is a labelled button, an anonymous one plain text,
+  `.score-name` still holds only the name, badges only above one game; the card's
+  tiles, strip (one dot per game, one best, the median label) and foot line; ✕,
+  backdrop and Escape each close it and leave the Bestenliste open; one game →
+  the short line; a 404 → a quiet line; and at 320px in fr/ru/pt/es the card
+  fits and a badge never squeezes the name away. Stubs every RPC.
 - `tests/browser/win-card-layout.mjs` — the win card's vertical layout at the
   reported desktop size and four phone sizes, with the two-line "not your best"
   status sentence on the global tab: no part of the card other than the list is

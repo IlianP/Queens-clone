@@ -411,6 +411,58 @@ cap removed. `tests/logic/leaderboard-period.mjs` covers the metadata lift, and
 `tests/browser/leaderboard-cap.mjs` the note — present when the cap bit, absent
 otherwise, after the rows, and fitting 320 px in fr/ru/pt.
 
+### The player card (tap on a name) and the "×N" badge
+
+Since a mature list shows one row per player, a regular's 60 games look exactly
+like a newcomer's one. Two surfaces give that effort back (owner's call,
+December 2026, after a clickable preview with the live 8×8 medium data):
+
+- **The badge.** `top_scores` returns `games` per row — the player's rows in the
+  shown slice (the `p_since` window counts its own); `fetchTopScores` lifts it to
+  `row.games`, and `renderScoreList` puts "×N" after the name when it is above 1.
+  An anonymous row is its own player and always has 1, so it never gets one. In a
+  badge row the name stops growing and keeps at least `2.5em`; the age may shorten
+  with an ellipsis instead — on a 320px phone in ru/fr the age alone would
+  otherwise squeeze the name to 0 px (found by `player-card.mjs`).
+- **The card.** In a GLOBAL list (Bestenliste modal, win card's global tab;
+  `renderScoreList(..., { size, difficulty })`) a named row's name is a button;
+  it opens `#player-overlay` (a bottom sheet on phones, above both lists) filled
+  from `player_stats` (SQL section 5d) via `fetchPlayerStats`. Three tiles —
+  games here (and in total), best, typical time — the **time strip**, and a foot
+  line "last played … · plays on N boards".
+- **Typical = median**, not mean: the live data has bests of 4–6 s next to
+  medians of 14–25 s and single 4-minute outliers; a mean would describe nobody.
+- **The time strip** (`stripLayout` in `js/highscores.js`, pure): one dot per
+  game on a time axis, faster left, the best one green, the median a dashed line.
+  The axis ends at a round number past 1.25 × the 90th percentile (at least 20 s),
+  not at the slowest game — one outlier would squash the rest into a corner.
+  Games past the axis sit hollow at the right edge and are counted ("+2 slower").
+  Overlapping dots take up to five lanes. Shown from `STRIP_MIN_GAMES` (3) games;
+  below that the card says how many games there are and the typical tile reads
+  "from 3 games". **Past 500 games** the strip holds only the latest 500 while
+  the tiles cover all of them, so the strip uses its own markers: green only for
+  a dot that equals the all-time best (`stripLayout(scores, { best })`), the
+  dashed line at the sample's median (`medianOf`, the same lower-middle rule as
+  `percentile_disc`), and a caption "the last 500 games" (`player.stripRecent`).
+  Found by the Codex review on PR #94. A **best-time staircase** was in the preview too and was dropped
+  in favour of the strip.
+- **Privacy is a design input, not an afterthought.** `player_stats` sends the
+  last played *day* (a `date`, never a time of day — that would tell when someone
+  plays), no first date, nothing per game but the score, and at most the last 500
+  scores. Only named players: an empty name is not even sent. Names are not owned
+  (typing "Tom" adds to Tom's card) — the same accepted price as the merge itself,
+  which is why the card shows aggregates only.
+- **Fails soft like every read**: an un-migrated server (404), an unknown name or
+  a network error ends in one line in the card (`player.unreachable`); a stale
+  answer (another name tapped, card closed) is dropped by a request counter.
+  Escape closes the card first and leaves the list behind it open.
+
+Tests: `tests/sql/player-stats.sql` (the numbers, the date-only rule, nobody
+behind an empty name, `games` in the window), `tests/logic/player-stats.mjs`
+(strip layout, the network layer), `tests/browser/player-card.mjs` (button vs
+plain text, badge, card contents, the three ways to close, few games, 404, 320px
+in fr/ru/pt/es).
+
 ### Time in the score data (entry age, rolling windows)
 
 Both stores now carry *when* a solve happened, and the three surfaces built on

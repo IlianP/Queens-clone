@@ -584,3 +584,72 @@ export function globalPercentile(rank, total, min = MIN_GLOBAL_FOR_PERCENTILE) {
   if (pct <= 0 && r < n) return 1;
   return pct;
 }
+
+// ---------- Player card: the "time strip" ----------
+// One dot per game on a horizontal time axis (faster = left), the best one
+// marked, the typical time as a line. Pure layout maths so Node can pin it; the
+// DOM is main.js's job (renderPlayerCard).
+//
+// The axis ends at a round number a bit past the 90th percentile, NOT at the
+// slowest game: one 4-minute outlier would otherwise squash every other dot into
+// the left fifth. Games beyond the axis sit hollow at the right edge and are
+// counted (`over`), so nothing is hidden — it is just not to scale.
+//
+// Dots that would overlap move to another lane (rows above/below the centre),
+// first free lane wins; when all are taken, the emptiest one.
+export const STRIP_LANES = 5;
+export const STRIP_MIN_GAMES = 3;
+const STRIP_MIN_AXIS = 20;
+const STRIP_DOT_GAP = 0.033; // of the width: two dots closer than this collide
+
+function niceStep(x) {
+  const p = Math.pow(10, Math.floor(Math.log10(x)));
+  const f = x / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+
+// The median the server reports (percentile_disc(0.5): the lower middle value),
+// for a sample the client holds itself — see renderPlayerCard's partial strip.
+export function medianOf(scores) {
+  const vals = (Array.isArray(scores) ? scores : []).map(Number).filter((v) => Number.isFinite(v) && v >= 0);
+  if (vals.length === 0) return null;
+  vals.sort((a, b) => a - b);
+  return vals[Math.floor((vals.length - 1) / 2)];
+}
+
+// `best` (optional): the player's ALL-TIME best. The strip may hold only the
+// latest games (the server sends at most 500), and then its fastest dot is not
+// necessarily the best: only a dot with exactly that value is marked green.
+export function stripLayout(scores, { best: allTimeBest = null } = {}) {
+  const vals = (Array.isArray(scores) ? scores : [])
+    .map(Number)
+    .filter((v) => Number.isFinite(v) && v >= 0);
+  if (vals.length === 0) return null;
+  const sorted = vals.slice().sort((a, b) => a - b);
+  const n = sorted.length;
+  const q90 = sorted[Math.floor(0.9 * (n - 1))];
+  const raw = Math.max(STRIP_MIN_AXIS, q90 * 1.25);
+  const step = niceStep(raw / 4);
+  const axisMax = Math.ceil(raw / step) * step;
+  const pos = (v) => Math.min(v, axisMax) / axisMax; // 0..1
+  const ticks = [];
+  for (let v = 0; v <= axisMax + 1e-9; v += step) ticks.push({ value: v, x: pos(v) });
+  // Lane order from the centre outwards: 0, -1, +1, -2, +2.
+  const laneOffsets = [0, -1, 1, -2, 2].slice(0, STRIP_LANES);
+  const placed = laneOffsets.map(() => []);
+  const best = allTimeBest != null && Number.isFinite(Number(allTimeBest)) ? Number(allTimeBest) : sorted[0];
+  let bestDone = false;
+  let over = 0;
+  const dots = sorted.map((v) => {
+    const x = pos(v);
+    let li = placed.findIndex((xs) => xs.every((px) => Math.abs(px - x) >= STRIP_DOT_GAP));
+    if (li < 0) li = placed.reduce((m, xs, i) => (xs.length < placed[m].length ? i : m), 0);
+    placed[li].push(x);
+    const isBest = !bestDone && v === best;
+    if (isBest) bestDone = true;
+    const isOver = v > axisMax;
+    if (isOver) over++;
+    return { value: v, x, lane: laneOffsets[li], best: isBest, over: isOver };
+  });
+  return { axisMax, step, ticks, dots, over, pos };
+}
