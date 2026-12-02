@@ -373,10 +373,40 @@ What holds it together:
   equality holds only because nobody in it exceeds the cap (it says so), and the
   client never indexed the list by rank anyway — `matchOwnEntry` matches values.
 
+#### Mature buckets: one row per player (from 100 submissions)
+
+The dynamic cap is for the start-up phase, when a few names should still fill a
+list. Once a bucket (size × difficulty) holds **100 submissions** —
+`queens_best_only_from()`, section 5a — it is mature and the list shows **only
+each player's best row** (`per_player = 1`), so list position and
+`player_rank` coincide. Owner's call (December 2026), taken knowing that
+same-named people among the early players merge into one; the measured state
+then: 8×8 hard 109 rows from 3 names (shrinks to 3 rows), 8×8 medium 99 rows
+from 17 names, every other bucket well below.
+
+- **Counted over the whole bucket**, not the `p_since` window: the threshold
+  describes how mature the ranking is, and the period tab of a mature bucket
+  should not follow different rules from its all-time tab.
+- **Anonymous rows stay excluded from merging** — an empty name is not an
+  identity (see the player key above), so each anonymous row still shows on
+  its own. The known gap: someone who plays a lot *without* a name can still
+  take several places. On the live data that is one row in total, so it is
+  noted, not engineered around.
+- **A typed placeholder is no name.** "Anonym", "Anonymous", … (every pack's
+  `score.anonymous` plus accent-less spellings) are stored empty by
+  `sanitizeName` on the client and `queens_clean_name()` (section 3b) on the
+  server, which every `submit_score` overload now calls — otherwise everybody
+  typing "Anonym" would merge into one named player and show a single row.
+  `tests/logic/placeholder-names.mjs` keeps the packs, `PLACEHOLDER_NAMES` and
+  the SQL list in step.
+- The note under the list reads "only each player's best entry" whenever
+  `per_player` is 1 (`score.capNote`), whichever rule produced it.
+
 `tests/sql/top-scores-cap.sql` pins the arithmetic against a real Postgres (the
 measured 34/5/2 shape, case-variant names as one player, anonymous rows uncapped,
 60 players → one each, a lone player uncapped, the window's own cap, the shown
-rows being each player's best, nothing deleted) and was checked to fail with the
+rows being each player's best, nothing deleted, the 99 → 100 maturity switch on
+both tabs, `queens_clean_name`) and was checked to fail with the
 cap removed. `tests/logic/leaderboard-period.mjs` covers the metadata lift, and
 `tests/browser/leaderboard-cap.mjs` the note — present when the cap bit, absent
 otherwise, after the rows, and fitting 320 px in fr/ru/pt.

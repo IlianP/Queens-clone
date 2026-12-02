@@ -55,6 +55,12 @@ _Moved verbatim out of `CLAUDE.md` (which now keeps only the short rules and a p
   `von 5 Spielern`; Russian at 1/2/5/21). Run it after touching
   `js/leaderboard.js`, `player_rank` in the SQL, or the `submit.donePlayers*`
   keys.
+- `tests/logic/placeholder-names.mjs` — the "Anonym" rule: every pack's
+  `score.anonymous` is in `PLACEHOLDER_NAMES` (`js/highscores.js`), that list
+  equals the one in `queens_clean_name()` in `docs/leaderboard-setup.sql`, all
+  three `submit_score` overloads call it, and `sanitizeName` empties a typed
+  placeholder while leaving real names alone. Run it after adding a language or
+  touching `sanitizeName` / section 3b of the SQL.
 - `tests/logic/stats.mjs` — the play counters in `js/stats.js`: every branch of
   `statsSource` (including that it fails **closed** — an environment it can't
   place is never `web`), that a ping carries four fields and nothing
@@ -115,7 +121,12 @@ _Moved verbatim out of `CLAUDE.md` (which now keeps only the short rules and a p
   three players → 17 each), one cap for case/whitespace variants of a name,
   anonymous rows never capped, 60 players → one row each, a lone player uncapped,
   the `p_since` window counting its own players, the shown rows being each
-  player's best, and nothing deleted. Run it after any change to section 5.
+  player's best, and nothing deleted. Since December 2026 also the **mature
+  bucket** rule (99 submissions keep the dynamic cap, the 100th switches to one
+  row per player — on the period tab too, anonymous rows still each shown, other
+  buckets untouched) and `queens_clean_name` storing a typed placeholder empty;
+  checked to fail with the threshold raised. Run it after any change to
+  sections 3b, 5 or 5a.
 - `tests/sql/check-penalty.sql` — the check surcharge on the server, against the
   same kind of **throwaway** local Postgres: `queens_check_penalty` is one second
   per row, the eight-argument `submit_score` stores `checks` and scores them, the

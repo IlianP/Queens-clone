@@ -70,8 +70,6 @@ export const I18N_EN = {
   'ui.theme.toLight': 'Switch to light mode',
   'ui.theme.light': 'Light mode',
   'ui.theme.dark': 'Dark mode',
-  'ui.footerHint':
-    'One tap per cell: empty → dot → 👑 → empty. One queen per row, column and colour – and no two may touch.',
 
   // ---------- board messages ----------
   'msg.almost': 'Almost! There are still conflicts.',
@@ -91,7 +89,7 @@ export const I18N_EN = {
   // ---------- score lists ----------
   'score.empty': 'No entries yet – be the first!',
   'score.capNote': ({ perPlayer, hidden }) =>
-    `At most ${enPlural(perPlayer, 'entry', 'entries')} per player · ${hidden} more hidden`,
+    `${perPlayer === 1 ? 'Only each player’s best entry' : `At most ${enPlural(perPlayer, 'entry', 'entries')} per player`} · ${hidden} more hidden`,
   'score.anonymous': 'Anonymous',
   'score.you': 'You',
   // `unit` arrives as an Intl unit kind ('day', 'month', …), never as a word —
@@ -223,6 +221,7 @@ export const I18N_EN = {
   'settings.voice.unsupported': ' Note: not available in this browser.',
   'settings.voice.germanOnly':
     ' Voice commands are German only for now – set the language to Deutsch to use them.',
+  'settings.moreOptions': 'More options',
   'settings.voiceEdge.label': 'Large coordinates along the edge',
   'settings.voiceEdge.hint':
     'Shows the column letters and row numbers large along the edge of the board – like a chessboard – instead of small in each cell’s corner.',

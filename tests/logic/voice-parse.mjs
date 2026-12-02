@@ -130,6 +130,22 @@ check(
   '"Cäsar vier Dora zwei" spelled → batch of 2',
   batchIs(parseVoiceCommand('Cäsar vier Dora zwei', 8), 'toggle', [[3, 2], [1, 3]])
 );
+
+// --- "Punkt" written as a full stop. Reported from play: "Punkt F7 G7" came
+// back as ".f7g7", the stop was stripped as punctuation, and with queen-first
+// cycling both cells got queens. A stop opening the utterance, or glued to the
+// front of a word after a space, is the spoken word; a trailing one is not. ---
+check('".f7g7" (the reported transcript) → batch mark F7 G7', batchIs(parseVoiceCommand('.f7g7', 8), 'mark', [[6, 5], [6, 6]]));
+check('". F7 G7" (stop, then a space) → batch mark', batchIs(parseVoiceCommand('. F7 G7', 8), 'mark', [[6, 5], [6, 6]]));
+check('"  .C4" (leading blanks) → mark', cellIs(parseVoiceCommand('  .C4', 8), 3, 2, 'mark'));
+check('"·C4" (middle dot) → mark', cellIs(parseVoiceCommand('·C4', 8), 3, 2, 'mark'));
+check('"A1 .B2" (stop glued in front mid-utterance) → batch mark', batchIs(parseVoiceCommand('A1 .B2', 8), 'mark', [[0, 0], [1, 1]]));
+check('"C4." (trailing stop) stays a toggle', cellIs(parseVoiceCommand('C4.', 8), 3, 2, 'toggle'));
+check('"F7 G7." (trailing stop) stays a batch toggle', batchIs(parseVoiceCommand('F7 G7.', 8), 'toggle', [[6, 5], [6, 6]]));
+check('"Dame C4. B1" (sentence stop) stays queen', batchIs(parseVoiceCommand('Dame C4. B1', 8), 'queen', [[3, 2], [0, 1]]));
+check('".Dame C4" → the explicit verb still wins', cellIs(parseVoiceCommand('.Dame C4', 8), 3, 2, 'queen'));
+check('"." alone → none', parseVoiceCommand('.', 8).type === 'none');
+check('".f7g7" leaves no unknown token', voiceUnknownTokens('.f7g7', 8).length === 0);
 // A repeat in one breath collapses to a single cell (not a 2-cell batch).
 check('"A2 A2" → single cell (deduped)', cellIs(parseVoiceCommand('A2 A2', 8), 1, 0));
 // Invalid coordinates drop out of a batch; one survivor → a plain cell command.

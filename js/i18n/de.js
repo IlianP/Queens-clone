@@ -65,8 +65,6 @@ export const I18N_DE = {
   'ui.theme.toLight': 'Zum hellen Design wechseln',
   'ui.theme.light': 'Helles Design',
   'ui.theme.dark': 'Dunkles Design',
-  'ui.footerHint':
-    'Ein Tipp pro Feld: leer → Punkt → 👑 → leer. Eine Dame pro Zeile, Spalte und Farbe – und keine zwei dürfen sich berühren.',
 
   // ---------- board messages ----------
   'msg.almost': 'Fast! Es gibt noch Konflikte.',
@@ -86,7 +84,7 @@ export const I18N_DE = {
   // ---------- score lists ----------
   'score.empty': 'Noch keine Einträge – sei die/der Erste!',
   'score.capNote': ({ perPlayer, hidden }) =>
-    `Höchstens ${dePlural(perPlayer, 'Eintrag', 'Einträge')} pro Spieler · ${dePlural(hidden, 'weiterer', 'weitere')} ausgeblendet`,
+    `${perPlayer === 1 ? 'Nur der beste Eintrag je Spieler' : `Höchstens ${dePlural(perPlayer, 'Eintrag', 'Einträge')} pro Spieler`} · ${dePlural(hidden, 'weiterer', 'weitere')} ausgeblendet`,
   'score.anonymous': 'Anonym',
   'score.you': 'Du',
   'score.rowTitle': ({ time, hints, mistakes, penalty, checks, checkPenalty }) =>
@@ -223,6 +221,7 @@ export const I18N_DE = {
   'settings.voice.unsupported': ' Hinweis: In diesem Browser nicht verfügbar.',
   'settings.voice.germanOnly':
     ' Die Sprachbefehle gibt es vorerst nur auf Deutsch – dafür muss die Sprache auf Deutsch stehen.',
+  'settings.moreOptions': 'Weitere Optionen',
   'settings.voiceEdge.label': 'Koordinaten groß am Rand',
   'settings.voiceEdge.hint':
     'Zeigt die Spalten-Buchstaben und Zeilen-Zahlen groß am Rand des Feldes an – wie beim Schachbrett – statt klein in der Ecke jedes Feldes.',

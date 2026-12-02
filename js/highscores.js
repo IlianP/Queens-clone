@@ -122,11 +122,25 @@ export function computeScore(seconds, hints = 0, mistakes = 0, checks = 0, size 
   return Math.round(seconds + hintPenalty(size) * hints + checkPenalty(size) * checks);
 }
 
+// The placeholder an unnamed entry is SHOWN under, in every UI language (plus
+// the accent-less spellings people actually type). Typed in as a name it means
+// "no name", so it is stored empty like one: otherwise everybody who types
+// "Anonym" would merge into one named player on the global list, which shows
+// only each player's best once a bucket is mature (see top_scores in
+// docs/leaderboard-setup.sql). queens_clean_name() there holds the same list;
+// tests/logic/placeholder-names.mjs keeps the two and the language packs in step.
+export const PLACEHOLDER_NAMES = ['anonym', 'anonymous', 'anonyme', 'anónimo', 'anonimo', 'anônimo', 'аноним'];
+
+export function isPlaceholderName(name) {
+  return PLACEHOLDER_NAMES.includes(String(name == null ? '' : name).trim().toLowerCase());
+}
+
 export function sanitizeName(name) {
-  return String(name == null ? '' : name)
+  const clean = String(name == null ? '' : name)
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, MAX_NAME_LENGTH);
+  return isPlaceholderName(clean) ? '' : clean;
 }
 
 // Order best-first: lower score, then the faster raw time as a tie-break.
