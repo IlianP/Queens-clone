@@ -239,6 +239,9 @@ export async function fetchTopScores(size, difficulty, { limit = TOP_SCORES_LIMI
     checks: r.checks != null ? Number(r.checks) : 0,
     score: Number(r.score),
     at: r.created_at ? Date.parse(r.created_at) : null,
+    // How many games this player has in the shown slice (the "×30" badge);
+    // null on a server without the column, so the UI shows no badge.
+    games: r.games != null && Number.isFinite(Number(r.games)) ? Number(r.games) : null,
   }));
   const first = data[0];
   const perPlayer = first && first.per_player != null ? Number(first.per_player) : null;
@@ -303,6 +306,38 @@ export async function fetchPlayerRank(size, difficulty, name, score, seconds, su
   // Absent (an older function shape) means "no reason to doubt it" — never
   // claim "not your best" without the server actually saying so.
   return { rank, total, isBest: row.is_best !== false };
+}
+
+// The player card behind a tap on a name in the global list: one NAMED player's
+// numbers in one bucket (docs/leaderboard-setup.sql, section 5d). Returns
+//   { games, best, median, lastDay, rank, players, totalGames, boards, scores }
+// or null — for an empty name (an anonymous row belongs to nobody, so nothing is
+// even asked), an unknown one, or any failure. Like every read here the null is
+// also the feature gate: a server without player_stats answers 404 and the UI
+// simply opens no card. `lastDay` is a day (epoch ms of its UTC midnight): the
+// server sends a date on purpose, never a time of day.
+export async function fetchPlayerStats(size, difficulty, name) {
+  const clean = String(name == null ? '' : name).trim();
+  if (!clean) return null;
+  const data = await rpc('player_stats', { p_size: size, p_difficulty: difficulty, p_name: clean });
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) return null;
+  const games = Number(row.games);
+  const best = Number(row.best);
+  if (!Number.isFinite(games) || games < 1 || !Number.isFinite(best)) return null;
+  const num = (v) => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
+  const lastDay = row.last_day ? Date.parse(String(row.last_day).slice(0, 10) + 'T00:00:00Z') : NaN;
+  return {
+    games,
+    best,
+    median: num(row.median),
+    lastDay: Number.isFinite(lastDay) ? lastDay : null,
+    rank: num(row.rank),
+    players: num(row.players),
+    totalGames: num(row.total_games),
+    boards: num(row.boards),
+    scores: Array.isArray(row.scores) ? row.scores.map(Number).filter(Number.isFinite) : [],
+  };
 }
 
 export async function fetchBucketCounts(size, difficulty, since) {

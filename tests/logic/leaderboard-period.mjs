@@ -128,8 +128,10 @@ try {
     eq(capped.perPlayer, 17, 'per_player lifted onto the list');
     eq(capped.hidden, 17, 'hidden lifted onto the list');
     eq(JSON.stringify(Object.keys(capped[0]).sort()),
-      JSON.stringify(['at', 'checks', 'hints', 'mistakes', 'name', 'score', 'seconds']),
-      'rows carry the score fields only — the cap is list metadata, not row data');
+      // `games` IS row data (each player's own count, for the "×N" badge —
+      // tests/logic/player-stats.mjs); per_player / hidden stay list metadata.
+      JSON.stringify(['at', 'checks', 'games', 'hints', 'mistakes', 'name', 'score', 'seconds']),
+      'rows carry the score fields (+ games) only — the cap is list metadata, not row data');
 
     const open = { ...row('Allein', 101), per_player: 50, hidden: 0 };
     installFetch({ status: 200, body: [open] });

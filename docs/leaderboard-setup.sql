@@ -385,7 +385,7 @@ $checked$;
 -- Fensterfunktion. Ein Bucket hält Hunderte Zeilen, nicht Millionen.
 --
 -- ACHTUNG beim erneuten Ausführen: die Rückgabespalten haben sich geändert
--- (per_player, hidden), und das kann `create or replace` in Postgres nicht –
+-- (per_player, hidden, seit 2026-12 games), und das kann `create or replace` in Postgres nicht –
 -- deshalb die `drop` davor. Zwischen drop und create existiert die Funktion
 -- innerhalb der Transaktion des Ausroll-Workflows nicht sichtbar für andere;
 -- beim Kopieren von Hand fällt ein Aufruf genau in dieser Lücke im Spiel auf
@@ -400,7 +400,7 @@ drop function if exists public.top_scores(int, text, int, timestamptz);
 create or replace function public.top_scores(
   p_size int, p_difficulty text, p_limit int default 10, p_since timestamptz default null
 ) returns table (name text, seconds int, hints int, mistakes int, checks int, score int,
-                 created_at timestamptz, per_player int, hidden int)
+                 created_at timestamptz, per_player int, hidden int, games int)
   language sql security definer set search_path = public stable as $top_scores$
   with lim as (
     select least(greatest(coalesce(p_limit, 10), 1), 100) as n
@@ -420,9 +420,13 @@ create or replace function public.top_scores(
     -- Liste. `id` als letztes Kriterium macht die Ordnung total: created_at
     -- allein könnte bei zwei exakt gleichzeitigen Einträgen kippen, und
     -- submit_score rechnet den Rang in genau dieser Reihenfolge aus.
+    -- games = wie viele Partien dieser Spieler im gezeigten Ausschnitt hat (die
+    -- Plakette "×30" hinter dem Namen); eine anonyme Zeile ist ihr eigener
+    -- Spieler und hat daher immer 1.
     select b.*,
            row_number() over (partition by b.anon, b.pkey
-                              order by b.score, b.seconds, b.created_at, b.id) as nth
+                              order by b.score, b.seconds, b.created_at, b.id) as nth,
+           count(*) over (partition by b.anon, b.pkey) as games
       from bucket b
   ),
   cap as (
@@ -438,7 +442,8 @@ create or replace function public.top_scores(
   )
   select r.name, r.seconds, r.hints, r.mistakes, r.checks, r.score, r.created_at,
          c.per_player,
-         (select count(*) from ranked x where x.nth > c.per_player)::int
+         (select count(*) from ranked x where x.nth > c.per_player)::int,
+         r.games::int
     from ranked r cross join cap c
    where r.nth <= c.per_player
    order by r.score asc, r.seconds asc, r.created_at asc, r.id asc
@@ -574,6 +579,79 @@ create or replace function public.player_rank(
     from me m;
 $player_rank$;
 
+-- 5d) Spielerkarte: Statistik EINES benannten Spielers in einem Bucket ----------
+-- Hinter dem Tipp auf einen Namen in der globalen Liste. Seit die Liste je
+-- Spieler nur noch den besten Eintrag zeigt, ist der Aufwand der Vielspieler
+-- unsichtbar geworden; die Karte gibt ihn zurück: Partien hier und insgesamt,
+-- Bestzeit, typische Zeit (Median, robust gegen Ausreißer), Rang unter den
+-- Spielern und die Scores selbst für den Zeitenstreifen.
+--
+-- Bewusst sparsam mit Zeit: last_day ist auf den Tag gekürzt – die Oberfläche
+-- zeigt nur "vor 3 Tagen", und eine Uhrzeit verriete, WANN jemand spielt. Kein
+-- erstes Datum, keine Uhrzeiten, keine Hinweise/Fehler je Partie.
+--
+-- Nur für benannte Spieler: eine leere Eingabe liefert keine Zeile (eine
+-- anonyme Zeile gehört niemandem). Der Name wird wie überall normalisiert
+-- (lower/btrim), derselbe Schlüssel wie in player_rank() und top_scores().
+-- rank/players zählen Spieler über den ganzen Bucket in der Ordnung der Liste,
+-- mit den Gleichstandsregeln von player_rank(). `scores` sind höchstens die
+-- letzten 500 Partien, chronologisch – genug für jeden Streifen, und eine
+-- Antwort bleibt klein. Optional wie alles hier: ein Client gegen eine Datenbank
+-- ohne diese Funktion bekommt 404 und zeigt einfach keine Karte.
+create or replace function public.player_stats(
+  p_size int, p_difficulty text, p_name text
+) returns table (games int, best int, median int, last_day date, rank bigint, players bigint,
+                 total_games int, boards int, scores int[])
+  language sql security definer set search_path = public stable as $player_stats$
+  with me as (
+    select nullif(lower(btrim(coalesce(p_name, ''))), '') as k
+  ),
+  bucket as (
+    select s.id, s.score, s.seconds, s.created_at,
+           btrim(coalesce(s.name, '')) = '' as anon,
+           case when btrim(coalesce(s.name, '')) = ''
+                then s.id::text
+                else lower(btrim(s.name)) end as pkey
+      from public.scores s
+     where s.size = p_size and s.difficulty = p_difficulty
+  ),
+  mine as (
+    select b.* from bucket b, me where not b.anon and b.pkey = me.k
+  ),
+  best as (
+    select distinct on (b.anon, b.pkey)
+           b.anon, b.pkey, b.score, b.seconds, b.created_at, b.id
+      from bucket b
+     order by b.anon, b.pkey, b.score asc, b.seconds asc, b.created_at asc, b.id asc
+  ),
+  my_best as (
+    select b.* from best b, me where not b.anon and b.pkey = me.k
+  ),
+  everywhere as (
+    select count(*)::int as total_games,
+           count(distinct (s.size, s.difficulty))::int as boards
+      from public.scores s, me
+     where btrim(coalesce(s.name, '')) <> '' and lower(btrim(s.name)) = me.k
+  ),
+  recent as (
+    select m.score, m.created_at, m.id from mine m
+     order by m.created_at desc, m.id desc
+     limit 500
+  )
+  select (select count(*) from mine)::int,
+         mb.score,
+         (select percentile_disc(0.5) within group (order by m.score) from mine m)::int,
+         (select max(m.created_at) from mine m)::date,
+         (select count(*) + 1 from best b
+           where (b.score, b.seconds, b.created_at, b.id)
+               < (mb.score, mb.seconds, mb.created_at, mb.id))::bigint,
+         (select count(*) from best)::bigint,
+         e.total_games,
+         e.boards,
+         (select array_agg(r.score order by r.created_at, r.id) from recent r)
+    from my_best mb cross join everywhere e;
+$player_stats$;
+
 -- 6) Ausführrechte nur für diese Funktionen ------------------------------------
 grant execute on function public.submit_score(text, int, text, int, int, int) to anon;
 grant execute on function public.submit_score(text, int, text, int, int, int, uuid) to anon;
@@ -581,6 +659,7 @@ grant execute on function public.submit_score(text, int, text, int, int, int, uu
 grant execute on function public.top_scores(int, text, int, timestamptz) to anon;
 grant execute on function public.score_counts(int, text, timestamptz) to anon;
 grant execute on function public.player_rank(int, text, text, int, int, uuid) to anon;
+grant execute on function public.player_stats(int, text, text) to anon;
 
 -- 7) Auswertung: Lesen für den Wochenbericht -----------------------------------
 -- .github/workflows/weekly-report.yml wertet einmal pro Woche die Aktivität aus
@@ -731,6 +810,11 @@ grant select on public.play_stats to service_role;
 -- Die ganze Datei erneut auszuführen ist immer sicher (alles ist `if not exists`
 -- bzw. `create or replace`, keine Daten werden angefasst). Wer nur die Änderung
 -- will, führt genau diesen Block aus:
+--
+--   2026-12: Spielerkarte. top_scores() liefert zusätzlich `games` (Partien des
+--   Spielers im gezeigten Ausschnitt; daher drop + create wie 2026-09), neu ist
+--   player_stats() (5d) samt grant. Ohne diese Migration zeigt die Liste keine
+--   Plakette und der Name öffnet keine Karte – sonst ändert sich nichts.
 --
 --   2026-12: Ab 100 Einreichungen je Bucket nur noch der beste Eintrag je
 --   Spieler (top_scores, Abschnitt 5; Schwelle in queens_best_only_from(), 5a).

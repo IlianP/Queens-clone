@@ -1954,6 +1954,254 @@ html[data-i18n-ready] .app {
   display: block;
 }
 
+/* ---------- Player card (tap on a name in a global list) ---------- */
+/* Above the win card (25) and the Bestenliste modal (20) it is opened from,
+   below the loading veil (30). On a phone it is a bottom sheet — the thumb that
+   tapped the name is already down there — elsewhere a centred card. */
+.player-overlay {
+  z-index: 26;
+}
+.player-card {
+  width: min(400px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+@media (max-width: 520px) {
+  .player-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .player-card {
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+}
+.player-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.player-title {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.overlay-card .player-title h2 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player-place {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.player-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.overlay-card p.player-status,
+.overlay-card p.player-few {
+  margin: 0;
+  padding: 18px 12px;
+  text-align: center;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.player-status[hidden],
+.player-body[hidden],
+.player-few[hidden],
+.player-strip-wrap[hidden] {
+  display: none;
+}
+.player-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.player-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.player-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 10px 9px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.player-tile-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.player-tile-value {
+  font-size: 1.45rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.player-tile-sub {
+  font-size: 0.7rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player-tile.best {
+  background: rgba(23, 160, 106, 0.13);
+}
+.player-tile.best .player-tile-label,
+.player-tile.best .player-tile-value,
+.player-tile.best .player-tile-sub {
+  color: var(--ok-text);
+}
+/* The time strip: one dot per game, faster to the left. Positions are set as
+   percentages from stripLayout() (js/highscores.js); the lanes stack dots that
+   would overlap. Height fixed so the card never jumps between players. */
+.player-strip {
+  position: relative;
+  height: 118px;
+  margin: 0 12px;
+}
+.player-strip-base {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 96px;
+  height: 1px;
+  background: var(--cell-line);
+}
+.player-strip-median {
+  position: absolute;
+  top: 16px;
+  height: 80px;
+  border-left: 2px dashed var(--accent);
+}
+.player-strip-median-label {
+  position: absolute;
+  top: -2px;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.player-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--accent);
+  opacity: 0.55;
+  box-sizing: border-box;
+}
+.player-dot.over {
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  opacity: 0.75;
+}
+.player-dot.best {
+  width: 14px;
+  height: 14px;
+  background: var(--ok);
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--panel);
+  z-index: 1;
+}
+.player-strip-tick {
+  position: absolute;
+  top: 102px;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.player-strip-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.overlay-card p.player-foot {
+  margin: 0;
+  font-size: 0.82rem;
+}
+/* In a global list a named player's name is a button that opens the card. It
+   keeps the row's look (no button chrome) and says it is tappable with a quiet
+   underline, the same restraint as the rest of the row. */
+.score-name-btn {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: none;
+  background: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--cell-line);
+  text-underline-offset: 3px;
+}
+.score-name-btn:hover,
+.score-name-btn:focus-visible {
+  text-decoration-color: currentColor;
+}
+/* "×30": how many games the player has in this list's slice. It sits right
+   after the name, so in such a row the name stops growing and the badge's
+   auto margin pushes age and time to the right edge instead. .score-name keeps
+   only the name as its text (tests and matchOwnEntry read it). */
+.score-row.has-games {
+  gap: 8px;
+}
+.score-row.has-games .score-name {
+  flex: 0 1 auto;
+  min-width: 2.5em;
+}
+/* With a badge in the row the name must not be the only thing that gives way:
+   on a 320px phone in ru/fr the age alone ("в прошлом мес.") would squeeze it
+   to nothing. So here the age may shorten too (the exact date is in the row's
+   tooltip); the name keeps at least a few letters. */
+.score-row.has-games .score-age {
+  flex: 0 2 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.score-row.has-games .score-games {
+  margin-right: auto;
+}
+.score-games {
+  flex: 0 0 auto;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--bg);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- QR share dialog ---------- */
 /* Sits above the settings overlay it is opened from (which stays visible
    behind it), so closing returns there instead of to the board. */
