@@ -695,7 +695,7 @@ export const VOICE_PHRASES = [
 //                              actually did, { stage, local, availability,
 //                              phrases, note } (stage 'installing' | 'ready')
 //
-// `local: true` (default false; changing it means building a new controller)
+// `local: true` (the app's default; changing it means building a new controller)
 // tries two independent things before the first start, each failing soft on its
 // own: on-device recognition (`processLocally`, only once SpeechRecognition
 // .available() says the German language pack is there — installing it first if
@@ -706,7 +706,7 @@ export const VOICE_PHRASES = [
 // API is missing or a call throws, nothing happens and the game is unaffected —
 // the same graceful-degradation contract as audio.js / leaderboard.js.
 export function createVoiceController(opts = {}) {
-  const { lang = VOICE_LANG, onInterim, onFinal, onStateChange, onError, onInfo, local = false } = opts;
+  const { lang = VOICE_LANG, onInterim, onFinal, onStateChange, onError, onInfo, local = false, installTimeoutMs = 20000 } = opts;
   const Ctor =
     typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 
@@ -715,6 +715,9 @@ export function createVoiceController(opts = {}) {
   let wantOn = false; // desired state; drives auto-restart when the engine stops
   let prepared = !local; // the experimental set-up runs once, before the first start
   let preparing = null;
+  let localActive = false; // processLocally was really switched on
+  let heardSomething = false; // any result yet — an error after that is not a set-up failure
+  let fellBack = false; // the one fall-back to the online recogniser has been used
 
   // The `local` set-up. Never throws and always settles, so a start waiting on it
   // can never hang: every step is independent and any failure just means "this
@@ -730,13 +733,23 @@ export function createVoiceController(opts = {}) {
           let st = await Ctor.available(opt);
           if ((st === 'downloadable' || st === 'downloading') && typeof Ctor.install === 'function') {
             if (onInfo) onInfo({ ...info, stage: 'installing', availability: st });
-            await Ctor.install(opt);
+            // A language pack can take long on a slow link; never let it keep the
+            // microphone from starting. On a timeout the download carries on in the
+            // background and this session listens through the online recogniser.
+            let timer;
+            const timedOut = new Promise((resolve) => {
+              timer = setTimeout(() => resolve('timeout'), installTimeoutMs);
+            });
+            const done = await Promise.race([Ctor.install(opt), timedOut]);
+            clearTimeout(timer);
+            if (done === 'timeout') info.note = 'Download dauert länger – vorerst Server-Erkennung';
             st = await Ctor.available(opt);
           }
           info.availability = String(st);
           if (st === 'available') {
             rec.processLocally = true;
             info.local = true;
+            localActive = true;
           }
         }
       } catch (e) {
@@ -778,6 +791,7 @@ export function createVoiceController(opts = {}) {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
         if (result.isFinal) {
+          heardSomething = true;
           const alts = [];
           for (let a = 0; a < result.length; a++) alts.push(result[a].transcript);
           if (onFinal) onFinal(alts);
@@ -794,9 +808,30 @@ export function createVoiceController(opts = {}) {
     };
 
     rec.onerror = (event) => {
+      const kind = event && event.error ? event.error : 'error';
+      // On-device recognition that fails before it ever heard anything (language
+      // not supported, service refused it) falls back ONCE to the online
+      // recogniser instead of being reported as a dead microphone. The ordinary
+      // onend restart then starts it again, now without processLocally.
+      if (
+        localActive &&
+        !fellBack &&
+        !heardSomething &&
+        (kind === 'language-not-supported' || kind === 'service-not-allowed')
+      ) {
+        fellBack = true;
+        localActive = false;
+        try {
+          rec.processLocally = false;
+        } catch (e) {
+          /* ignore */
+        }
+        if (onInfo) onInfo({ stage: 'fallback', local: false, availability: kind, phrases: 0, note: '' });
+        return;
+      }
       // 'no-speech'/'aborted' are benign; onend handles the restart. Surface the
       // rest (e.g. 'not-allowed' when mic permission is denied).
-      if (onError) onError(event && event.error ? event.error : 'error');
+      if (onError) onError(kind);
     };
 
     rec.onend = () => {

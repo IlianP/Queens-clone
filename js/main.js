@@ -3718,6 +3718,12 @@ function handleVoiceInfo(info) {
     setVoiceStatus('Lade lokales Sprachpaket … (' + info.availability + ')');
     return;
   }
+  if (info.stage === 'fallback') {
+    setVoiceStatus('Lokale Erkennung nicht möglich (' + info.availability + ') – Server-Erkennung aktiv');
+    if (journalEnabled())
+      journalPush({ src: 'voice', op: 'Erkennung', lokal: false, hinweis: 'Rückfall auf Server nach Fehler: ' + info.availability });
+    return;
+  }
   const mode = info.local ? 'lokal (auf dem Gerät)' : 'Server (lokal: ' + info.availability + ')';
   const hints = info.phrases ? info.phrases + ' Hilfswörter' : 'keine Hilfswörter';
   setVoiceStatus('Zuhören · Erkennung: ' + mode + ' · ' + hints + (info.note ? ' · ' + info.note : ''));

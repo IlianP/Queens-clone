@@ -21,6 +21,7 @@ function fakeBrowser(cfg = {}) {
   const answers = Array.isArray(cfg.availability) ? [...cfg.availability] : [cfg.availability ?? 'available'];
   class Rec {
     constructor() {
+      log.rec = this;
       this.processLocally = false; // present on the prototype chain → `in` is true
       if (!cfg.noPhrases) this.phrases = [];
     }
@@ -36,9 +37,9 @@ function fakeBrowser(cfg = {}) {
       if (cfg.availableThrows) throw new Error('boom');
       return answers.length > 1 ? answers.shift() : answers[0];
     };
-    Rec.install = async () => {
+    Rec.install = () => {
       log.installs++;
-      return true;
+      return cfg.installHangs ? new Promise(() => {}) : Promise.resolve(true);
     };
   }
   class Phrase {
@@ -179,6 +180,57 @@ check('phrases: "Dame" is the strongest hint', Math.max(...VOICE_PHRASES.map(([,
   c.start();
   for (let i = 0; i < 4; i++) await tick();
   check('two starts during the set-up begin the engine once', log.starts === 1);
+}
+
+// --- a download that never finishes must not keep the microphone from starting. ---
+{
+  const log = fakeBrowser({ availability: 'downloadable', installHangs: true });
+  const infos = [];
+  const c = createVoiceController({ local: true, installTimeoutMs: 30, onInfo: (i) => infos.push(i) });
+  c.start();
+  await new Promise((r) => setTimeout(r, 120));
+  check('slow download: listening starts after the timeout', log.starts === 1);
+  const ready = infos.find((i) => i.stage === 'ready');
+  check('slow download: online recogniser, with a note saying why', ready && ready.local === false && /Download/.test(ready.note));
+}
+
+// --- on-device recognition that fails before hearing anything falls back ONCE. ---
+{
+  const log = fakeBrowser({ availability: 'available' });
+  const infos = [];
+  const errors = [];
+  const c = createVoiceController({ local: true, onInfo: (i) => infos.push(i), onError: (k) => errors.push(k) });
+  c.start();
+  for (let i = 0; i < 4; i++) await tick();
+  check('fallback: local is on to begin with', log.rec.processLocally === true && log.starts === 1);
+  log.rec.onerror({ error: 'language-not-supported' });
+  check('fallback: processLocally is switched off', log.rec.processLocally === false);
+  check('fallback: the error is NOT reported as a dead microphone', errors.length === 0);
+  check('fallback: a "fallback" report is sent', infos.some((i) => i.stage === 'fallback' && i.availability === 'language-not-supported'));
+  log.rec.onend(); // the controller's own restart
+  check('fallback: listening restarts through the online recogniser', log.starts === 2 && log.rec.processLocally === false);
+  log.rec.onerror({ error: 'language-not-supported' });
+  check('fallback: only once — a second error is reported normally', errors.length === 1 && errors[0] === 'language-not-supported');
+}
+{
+  // After something was heard, an error is not a set-up failure.
+  const log = fakeBrowser({ availability: 'available' });
+  const errors = [];
+  const c = createVoiceController({ local: true, onFinal: () => {}, onError: (k) => errors.push(k) });
+  c.start();
+  for (let i = 0; i < 4; i++) await tick();
+  log.rec.onresult({ resultIndex: 0, results: { length: 1, 0: Object.assign([{ transcript: 'dame c4' }], { isFinal: true }) } });
+  log.rec.onerror({ error: 'service-not-allowed' });
+  check('after a result: the error is surfaced, no silent fallback', errors.length === 1 && log.rec.processLocally === true);
+}
+{
+  // Not in local mode at all: errors always go straight through.
+  const log = fakeBrowser();
+  const errors = [];
+  const c = createVoiceController({ onError: (k) => errors.push(k) });
+  c.start();
+  log.rec.onerror({ error: 'language-not-supported' });
+  check('local off: errors are untouched', errors.length === 1);
 }
 
 delete globalThis.window;

@@ -223,9 +223,9 @@ export const I18N_DE = {
   'settings.voiceQueenFirst.label': 'Koordinate setzt zuerst eine Dame',
   'settings.voiceQueenFirst.hint':
     'Nur eine Koordinate zu sagen („C4“) schaltet in der Reihenfolge Dame → Punkt → leer statt Punkt → Dame → leer. Tippen auf ein Feld bleibt, wie es ist.',
-  'settings.voiceLocal.label': 'Lokale Erkennung (experimentell)',
+  'settings.voiceLocal.label': 'Lokale Erkennung',
   'settings.voiceLocal.hint':
-    'Bittet den Browser, Sprache auf diesem Gerät zu erkennen, und gibt ihm die Befehlswörter als Hinweise. Kann einen einmaligen Sprachdownload brauchen; fällt von selbst zurück. Das Sprach-Panel zeigt, was aktiv ist.',
+    'Erkennt Sprache auf diesem Gerät, wenn der Browser das anbietet, und gibt ihm die Befehlswörter als Hinweise. Kann einen einmaligen Sprachdownload brauchen; bei Problemen wechselt die App von selbst zur Online-Erkennung. Das Sprach-Panel zeigt, was aktiv ist.',
   'settings.debug.label': 'Debug-Modus',
   'settings.debug.hint':
     'Zeigt einen Button, der alle Infos zum aktuellen Spielstand (inkl. Hinweis) in die Zwischenablage kopiert – hilfreich beim Melden von Problemen.',
