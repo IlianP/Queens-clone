@@ -300,8 +300,25 @@ function voiceFillAction(norm) {
 
 // A word made only of column letters, 2–4 of them ("kl", "klm"): spoken letters
 // the recogniser glued together. Only ever consulted where a column is expected.
+// Never a word the grammar already knows, whether or not it fits THIS board:
+// "dann" / "dame" are made of column letters too, and "ka" / "em" are column
+// aliases whose column simply doesn't exist on a small board (voiceCol drops
+// those) — reading any of them as letters would mark columns nobody asked for.
 function voiceIsColumnRun(tok) {
-  return /^[a-n]{2,4}$/.test(tok);
+  if (!/^[a-n]{2,4}$/.test(tok)) return false;
+  const has = (o) => Object.prototype.hasOwnProperty.call(o, tok);
+  return !(
+    has(VOICE_COL_WORDS) ||
+    has(VOICE_NUM_WORDS) ||
+    has(VOICE_COLOR_WORDS) ||
+    VOICE_COLUMN_WORDS.has(tok) ||
+    VOICE_ROW_WORDS.has(tok) ||
+    VOICE_REGION_WORDS.has(tok) ||
+    VOICE_EXCLUDE_WORDS.has(tok) ||
+    VOICE_KNOWN_WORDS.has(tok) ||
+    VOICE_KNOWN_RE.test(tok) ||
+    voiceIsQueenSoundalike(tok)
+  );
 }
 
 // Scan tokens into fill selectors, each one of:
