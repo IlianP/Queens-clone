@@ -56,7 +56,6 @@ export const I18N_FR = {
   // alone). Two presentations, one number — both are handed the same hintPenalty(N), so
   // the label, the animation and the score cannot quote different figures.
   'ui.hint.cost': ({ seconds }) => `+${seconds}\u00a0s`,
-  'ui.hint.costLabel': ({ seconds }) => `(+${seconds}\u00a0s)`,
   'ui.hint.title': ({ seconds }) =>
     `Un nouvel indice ajoute ${seconds}\u00a0secondes à ton temps – trois secondes par ligne. Rouvrir le même indice est gratuit.`,
   'ui.undo': '↶ Annuler',

@@ -52,7 +52,7 @@ the one source of the label. It must run **after** `data-i18n` (which resets
   derives its tone in CSS (`color-mix`) rather than filtering the whole board.
   `PALETTE` and `COLOR_KEY_TO_HEX` (Voice Mode colour words) must stay in step.
 - The hint/check price is a **badge** (`ui.hint.cost`, `+24 s`), not bracketed
-  text (`ui.hint.costLabel`, now unused by the buttons). Keep it *inside* the
+  text (the old `ui.hint.costLabel` key was removed as unused). Keep it *inside* the
   button's box — a negative offset inflates `scrollWidth` and the fit tests read
   it as clipped.
 - Solved state (`.board.solved`, one `win-shine` sweep) and `haptic()` follow the
