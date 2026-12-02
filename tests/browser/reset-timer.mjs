@@ -182,7 +182,7 @@ try {
     `the recorded score charges it: "${card.breakdown}" -> ${card.score}`
   );
   // The third counter startTimer() used to clear. Mistakes carry no penalty
-  // (see CLAUDE.md), so this is about the count staying honest, not the score:
+  // (see docs/leaderboard.md), so this is about the count staying honest, not the score:
   // the wrong queen from phase 1 must still be on the record after two resets.
   const misses = Number((card.breakdown.match(/(\d+)\s*Fehler/) || [0, 0])[1]);
   ok(misses === 1, `the mistake made before the reset is still counted (got ${misses})`);

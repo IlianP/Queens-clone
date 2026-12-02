@@ -291,3 +291,139 @@ Fortsetzung), `--out-body` / `--out-title` (Dateien statt stdout),
   Zeitraum liegen: entweder ist Abschnitt 8 noch nicht ausgeführt (dann
   antwortet `play_stats` mit 404 und der Bericht erscheint trotzdem), oder es
   wurde tatsächlich nicht gespielt.
+
+---
+
+## Design notes
+
+_Moved verbatim out of `CLAUDE.md` (which now keeps only the short rules and a pointer here). Everything below is still current unless it says otherwise._
+
+### The weekly activity report
+
+`tools/weekly-report.mjs` + `.github/workflows/weekly-report.yml` post one GitHub
+issue a week summarising the global leaderboard; GitHub's notification mail *is*
+the weekly mail (no SMTP, no third party, no password to rotate). Setup and the
+full rationale live in `docs/weekly-report.md`.
+
+Five things that are load-bearing:
+
+- **The issue lives in a separate PRIVATE repository, never here.** This repo is
+  public, and so are its issues, job summaries and logs — while the report holds
+  player names and device counts. The workflow reads `vars.REPORT_REPO` and
+  writes with the fine-grained token `secrets.REPORT_GITHUB_TOKEN` (Issues:
+  read/write on that one repo only). It **fails** when either is missing or
+  when `REPORT_REPO` equals this repo — there is deliberately no fallback to
+  `GITHUB_TOKEN`/`context.repo`, since a silent fallback is the leak. For the
+  same reason `dry_run` logs only a character count, never the text, and the
+  live path logs the issue number, not title or body.
+
+  **"Not this repo" is not "private"**, which is the gap the first version
+  shipped with: a second *public* repo, or a private one later flipped to
+  public, passed that check and would have published the report. So
+  `.github/scripts/report-target.js` asks the destination itself
+  (`repos.get` → `private === true`) and **not knowing counts as not private** —
+  a 404 (repo gone, or the token lost access), any other HTTP error, and a body
+  without a `private` field all stop the run. A `catch` that logged and carried
+  on would read as defensive while publishing anyway. It runs twice on purpose:
+  an early unconditional step (so `dry_run` surfaces a misconfigured
+  destination) and again immediately before `issues.create`, because a guard
+  that sits after the write protects nothing. One shared file, so the two
+  cannot drift; required by **absolute `GITHUB_WORKSPACE` path**, since a
+  relative `require` in `actions/github-script` resolves against the action's
+  own directory, not the checkout. `tests/logic/report-target.mjs` pins all of
+  it and reads the ordering out of the workflow rather than restating it; it
+  was checked to fail with the visibility check removed, with the API error
+  swallowed, with the write-step guard dropped, and with the early step made
+  conditional.
+
+- **Only the newest report stays open.** The whole point of the issue list is
+  to open it and see this week, so after creating the new issue the run closes
+  every older *open* issue carrying the `wochenbericht` label
+  (`.github/scripts/close-older-reports.js`). Three properties hold it up. It
+  runs **after** `issues.create`, or it would close the week it means to keep.
+  It **never fails the run**: the report is already delivered by then, a red run
+  over a display detail would misreport that, and since every run closes *all*
+  older open reports rather than just last week's, a failed close heals itself
+  next week — it warns instead. And the window does **not** depend on open
+  state: "Letzten Bericht suchen" reads `state: 'all'`, so the
+  `queens-report-state` marker is still found in a closed issue. Switch that to
+  `'open'` and the window silently resets to the default 7 days every week;
+  `tests/logic/close-older-reports.mjs` reads it out of the workflow for exactly
+  that reason.
+- **It is deliberately deterministic** — same rows plus same window produce
+  byte-identical text. That rules out `Intl`, `toLocaleString` and local time:
+  everything is UTC by construction with hand-written formatters, because a
+  report that regroups days depending on where the job ran can't be compared to
+  last week's. It also rules out generating it from a model.
+- **The state is the last issue, not a file in the repo.** The window starts
+  where the previous report ended, and that timestamp rides in an HTML comment
+  (`queens-report-state`) at the bottom of each report, found again via the
+  `wochenbericht` label. A committed state file would have to push to `main`,
+  which branch protection rejects and which `deploy.yml` would answer by
+  redeploying the site weekly. The invariant is better too: the window advances
+  only when a report was actually delivered, so a failed run merges into the
+  next one instead of losing a week.
+- **It reads the table directly as `service_role`**, not through `top_scores()` —
+  those functions deliberately never return `client_key`, which is exactly what
+  the device count needs. That key bypasses RLS and belongs only in the
+  `SUPABASE_SERVICE_KEY` repo secret, never in `js/leaderboard.js`. Either kind
+  of key works: a new secret key (`sb_secret_…`, preferred — revocable on its
+  own) or the legacy `service_role` JWT. They need **different headers**, and
+  `supabaseHeaders` picks by prefix: a `sb_` key goes in `apikey` only, because
+  it is not a JWT and must never be sent as `Authorization: Bearer`.
+  `docs/leaderboard-setup.sql` section 7 grants the read; without it the job
+  gets a 401.
+- **Say what the numbers are.** A row exists only for a solved *and submitted*
+  game, so nothing here measures games played or visitors, and `client_key` is a
+  daily salted IP hash — hence "devices per day" and "device-days", never
+  "users". Every report carries that caveat in a collapsed "Lesehilfe" block;
+  keep it there rather than letting the figures read like analytics.
+
+The report's own text is **German**, like the debug journal and the SQL comments:
+it is operator output read by one person, not a player surface, so it stays out
+of the language packs.
+
+#### The play counters, and why they never touch the leaderboard's numbers
+
+`scores` only ever learns about a game that was solved **and** submitted.
+`js/stats.js` + `play_stats` (section 8 of the SQL) close that gap with three
+counters — `app_open`, `game_start`, `game_win` — which the report renders as a
+funnel ending in the submission count. Rules that must not erode:
+
+- **Two stores, never one number.** Submissions come from `scores` and only from
+  `scores`; pings come from `play_stats` and only from there. They live in
+  separate report sections with separate tables, and `summarizePlay` is a
+  separate function returning a separate object for exactly that reason. There
+  is deliberately **no `submit` ping**: that figure already exists, exactly, one
+  table over — a counter for it would be the same number twice, from two stores
+  that can disagree.
+- **A counter is not an event.** One row per (hour, kind, source, size,
+  difficulty), incremented in place. No row per game, no IP, no client id, no
+  session, no cookie, no storage — nothing identifying is sent, which is why the
+  feature needs no consent banner and why it still cannot answer "how many
+  users". Keep it that way: the moment a ping carries an identifier, this stops
+  being a counter and starts being tracking.
+- **Test traffic tags itself.** A Playwright run drives the real UI through the
+  real code and would otherwise read as a person playing. `statsSource` returns
+  `test` on `navigator.webdriver` — checked *before* the hostname, because
+  browser tests run against localhost and `dev` would hide the distinction — so
+  no test file has to remember to opt in and no forgotten flag can leak a run
+  into the real figures. The report counts `web` only and lists the rest under
+  "Nicht mitgezählt". Unrecognisable environments fail **closed** to `dev`.
+- **Tests still stub it.** `stubStats(page)` in `tests/browser/board-helpers.mjs`
+  answers `bump_stat` locally; `openGame` calls it, and a test that builds its
+  own page with `browser.newPage()` must call it too (`stats: 'live'` opts out).
+  The source tag is what keeps test runs out of the numbers; the stub is what
+  keeps the suite from writing to the live project at all — and an un-migrated
+  server answers 404, which lands in `errors` as console noise every test would
+  otherwise have to tolerate.
+- **Hours, not days, and half-open.** Submissions are windowed to the second;
+  counters exist per hour. The counter window is snapped to whole hours, ends at
+  the last *completed* one, and chains through its own `statsUntil` field in the
+  state marker — so consecutive reports never double-count an hour and never
+  skip one. A marker written before the counters existed has no `statsUntil` and
+  simply starts the counter window at the report window's hour.
+- **The whole thing is optional at runtime**, like every other SQL migration
+  here: `bump_stat` 404s until the owner re-runs the file, `js/stats.js`
+  swallows that (and stops asking for the rest of the page's life), the report
+  drops the section, and nothing else changes.

@@ -403,7 +403,7 @@ const TIGHT_CELL_PX_TOUCH = 32;
 // 40px is TIGHT_CELL_PX_TOUCH plus room for ~25% of that drift, and it lands
 // just under the platform touch-target minima (44pt iOS, 48dp Android) while
 // staying below what a tablet actually renders at these sizes (45-49px, see
-// CLAUDE.md) — a tablet is the case that must NOT fire, and it doesn't.
+// docs/board-sizes.md) — a tablet is the case that must NOT fire, and it doesn't.
 const TIGHT_CELL_PX_TOUCH_BIG = 40;
 
 // Put the grid size on the board and pick the box it renders in. Above
@@ -622,7 +622,7 @@ function freshWorker() {
 // js/generator.js and tools/generate-levels.mjs, which splits the pools the same
 // way): above size 12 only blocky finishes in anything like a usable time.
 // 'strips' is not drawn at all any more: its one-wide segments made every board
-// run on line<->region confinement, so it played too easy (see CLAUDE.md).
+// run on line<->region confinement, so it played too easy (see docs/board-generation.md).
 //
 // 'frame' has a ceiling of its own, and it is a cost ceiling rather than a
 // shape one — the construction still delivers the look at every size, measured
@@ -3781,7 +3781,7 @@ function toggleVoiceListening() {
 // transfers by translating strings, so the whole feature is gated to the German
 // UI rather than shipped half-working — a French UI driving a de-DE recogniser
 // would just produce nonsense. Lifting the gate means adding a grammar, not a
-// language pack (see CLAUDE.md → "i18n").
+// language pack (see docs/i18n.md).
 const VOICE_UI_LANG = 'de';
 function voiceAvailable() {
   return voiceSupported() && getLanguage() === VOICE_UI_LANG;

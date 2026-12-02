@@ -34,7 +34,7 @@ python3 -m http.server 8000   # then open http://localhost:8000
   `js/i18n/en.js` and mirror it in `de.js`, `fr.js` and `es.js` — the same
   key set is required in all four packs, and `verify-i18n.mjs` enforces it.
   Two surfaces are deliberately untranslated on purpose (Voice Mode and the
-  debug journal, both German-only) — see `CLAUDE.md` for why.
+  debug journal, both German-only) — see `docs/i18n.md` for why.
 
 - **Keep your branch up to date with `main`.** Branch protection requires
   the PR branch to be current before it can merge, so rebase/merge `main` in
@@ -49,10 +49,11 @@ python3 -m http.server 8000   # then open http://localhost:8000
 
 ## Where things live
 
-`CLAUDE.md` at the repo root has a full architecture writeup — data model,
-what each module owns, and the reasoning behind several non-obvious design
-decisions (difficulty vs. style, the tie-break rules in the leaderboard, the
-i18n layering, etc.). It's written as guidance for an AI coding agent, but
+`CLAUDE.md` at the repo root has the architecture overview — data model,
+what each module owns, and the rules that matter most — and links to `docs/`,
+where the reasoning behind several non-obvious design decisions lives
+(difficulty vs. style, the tie-break rules in the leaderboard, the i18n
+layering, etc.). It's written as guidance for an AI coding agent, but
 it's equally useful background reading before diving into the code.
 
 ## Reporting bugs / suggesting features

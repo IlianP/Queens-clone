@@ -5,7 +5,7 @@
 //
 // 'strips' was shipped and then removed on purpose: its one-wide segments let a
 // player rule out whole lines at a glance, so every board ran on line<->region
-// confinement and played too easy (see CLAUDE.md → "The strips style"). The
+// confinement and played too easy (see docs/board-generation.md, "The strips style"). The
 // grower still exists as an experimental, measurable construction — which is
 // exactly why nothing would notice it creeping back into play through a pool
 // rebuild or a one-word edit to a style list. This pins the three places that

@@ -427,7 +427,7 @@ Ehrlich aufgeschrieben, damit niemand mehr hineinliest, als drinsteht:
   neun Metriken sind gegen D4 invariant — das ist Absicht, sonst würde dieselbe
   Vorlage je nach Drehung anders gemessen.
 - **Schönheit.** Die Suite sagt „anders", nie „besser". Ob ein Look Spaß macht,
-  entscheidet ein Mensch am Handy — siehe CLAUDE.md, „Testing a branch on
+  entscheidet ein Mensch am Handy — siehe docs/mobile-testing.md, „Testing a branch on
   mobile".
 
 ## Rezept: einen neuen Stil bewerten
@@ -462,7 +462,7 @@ Reihenfolge ist bewusst so: die billigen Ausschlusskriterien zuerst.
    groß ist `offStyle` dabei?** Eine Stichprobe mit vielen verworfenen Brettern
    misst den Rettungspfad, nicht den Stil (siehe „Die Messfalle").
 7. **Auf dem Handy ansehen.** Einzelstil-Bundle bauen und veröffentlichen
-   (CLAUDE.md, „Testing a branch on mobile"). Alles darüber ist eine Zahl; das
+   (docs/mobile-testing.md, „Testing a branch on mobile"). Alles darüber ist eine Zahl; das
    hier ist das Spiel.
 8. **Erst dann verdrahten.** Die Liste ist länger, als sie aussieht — beim
    Ausliefern von `frame` waren es acht Stellen:
@@ -481,7 +481,7 @@ Reihenfolge ist bewusst so: die billigen Ausschlusskriterien zuerst.
    - Pools neu bauen (`tools/generate-levels.mjs --style mixed` je betroffenem
      Bucket, dann `tools/verify-levels.mjs`) — nur die Buckets, deren Mischung
      sich wirklich ändert;
-   - CLAUDE.md und dieses Dokument nachziehen.
+   - CLAUDE.md, docs/board-generation.md und dieses Dokument nachziehen.
 
    Und **eine Größengrenze ist eine eigene Messung**, keine Ableitung aus der
    Schwierigkeit: `frame` hört auf medium/hard bei 10 auf, auf easy schon bei 9,
