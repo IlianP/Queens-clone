@@ -2130,6 +2130,13 @@ html[data-i18n-ready] .app {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.overlay-card p.player-strip-note {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+}
+.player-strip-note[hidden] {
+  display: none;
+}
 .player-strip-legend {
   display: flex;
   justify-content: space-between;

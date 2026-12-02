@@ -439,7 +439,12 @@ December 2026, after a clickable preview with the live 8×8 medium data):
   Games past the axis sit hollow at the right edge and are counted ("+2 slower").
   Overlapping dots take up to five lanes. Shown from `STRIP_MIN_GAMES` (3) games;
   below that the card says how many games there are and the typical tile reads
-  "from 3 games". A **best-time staircase** was in the preview too and was dropped
+  "from 3 games". **Past 500 games** the strip holds only the latest 500 while
+  the tiles cover all of them, so the strip uses its own markers: green only for
+  a dot that equals the all-time best (`stripLayout(scores, { best })`), the
+  dashed line at the sample's median (`medianOf`, the same lower-middle rule as
+  `percentile_disc`), and a caption "the last 500 games" (`player.stripRecent`).
+  Found by the Codex review on PR #94. A **best-time staircase** was in the preview too and was dropped
   in favour of the strip.
 - **Privacy is a design input, not an afterthought.** `player_stats` sends the
   last played *day* (a `date`, never a time of day — that would tell when someone

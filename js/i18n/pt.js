@@ -121,6 +121,7 @@ export const I18N_PT = {
   'player.faster': '← mais rápido',
   'player.slower': 'mais lento →',
   'player.slowerOver': ({ n }) => `+${n} mais lentas →`,
+  'player.stripRecent': ({ n }) => `As últimas ${n} partidas`,
   'player.stripAria': ({ n }) => `Tempos das ${n} partidas`,
   'player.few': ({ n }) => (n === 1 ? 'Até agora, uma partida neste tabuleiro.' : `Até agora, ${n} partidas neste tabuleiro.`),
   'player.last': ({ ago }) => `Última partida ${ago}`,

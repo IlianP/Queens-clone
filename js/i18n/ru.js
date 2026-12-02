@@ -160,6 +160,7 @@ export const I18N_RU = {
   'player.faster': '← быстрее',
   'player.slower': 'медленнее →',
   'player.slowerOver': ({ n }) => `+${n} медленнее →`,
+  'player.stripRecent': ({ n }) => `Последние ${n} партий`,
   'player.stripAria': ({ n }) => `Время всех партий: ${n}`,
   'player.few': ({ n }) => (n === 1 ? 'Пока одна партия на этом поле.' : `Пока ${ruPlural(n, 'партия', 'партии', 'партий')} на этом поле.`),
   'player.last': ({ ago }) => `Последняя игра ${ago}`,

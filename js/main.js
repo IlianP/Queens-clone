@@ -35,6 +35,7 @@ import {
   hintPenalty,
   checkPenalty,
   stripLayout,
+  medianOf,
   STRIP_MIN_GAMES,
 } from './highscores.js';
 import {
@@ -203,6 +204,7 @@ const dom = {
   playerTypicalSub: el('player-typical-sub'),
   playerStripWrap: el('player-strip-wrap'),
   playerStrip: el('player-strip'),
+  playerStripNote: el('player-strip-note'),
   playerSlower: el('player-slower'),
   playerFew: el('player-few'),
   playerFoot: el('player-foot'),
@@ -1389,11 +1391,18 @@ function renderPlayerCard(stats, size, difficulty) {
   dom.playerTypicalSub.textContent = typical != null ? t('player.typicalSub') : t('player.typicalFew');
 
   dom.playerStrip.innerHTML = '';
-  const layout = hasStrip ? stripLayout(scores) : null;
+  // The server sends at most the latest 500 scores, while best and median cover
+  // every game. A strip over that sample must not borrow the all-time markers:
+  // its green dot is the all-time best only if that game is in the sample, its
+  // dashed line is the SAMPLE's median, and a caption says which games it shows.
+  const partial = scores.length < games;
+  const layout = hasStrip ? stripLayout(scores, { best }) : null;
   dom.playerStripWrap.hidden = !layout;
   dom.playerFew.hidden = !!layout;
+  dom.playerStripNote.hidden = !(layout && partial);
+  if (layout && partial) dom.playerStripNote.textContent = t('player.stripRecent', { n: scores.length });
   if (layout) {
-    renderTimeStrip(layout, typical);
+    renderTimeStrip(layout, partial ? medianOf(scores) : typical);
     dom.playerStrip.setAttribute('aria-label', t('player.stripAria', { n: scores.length }));
     dom.playerSlower.textContent = layout.over > 0 ? t('player.slowerOver', { n: layout.over }) : t('player.slower');
   } else {

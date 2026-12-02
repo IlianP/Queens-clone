@@ -105,6 +105,7 @@ export const I18N_DE = {
   'player.faster': '← schneller',
   'player.slower': 'langsamer →',
   'player.slowerOver': ({ n }) => `+${n} langsamer →`,
+  'player.stripRecent': ({ n }) => `Die letzten ${n} Partien`,
   'player.stripAria': ({ n }) => `Zeiten aller ${n} Partien`,
   'player.few': ({ n }) => (n === 1 ? 'Bisher eine Partie auf diesem Brett.' : `Bisher ${n} Partien auf diesem Brett.`),
   'player.last': ({ ago }) => `Zuletzt gespielt ${ago}`,

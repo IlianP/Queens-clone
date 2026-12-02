@@ -6,7 +6,7 @@
 //
 // Run: node tests/logic/player-stats.mjs
 
-import { stripLayout, STRIP_LANES, STRIP_MIN_GAMES } from '../../js/highscores.js';
+import { stripLayout, medianOf, STRIP_LANES, STRIP_MIN_GAMES } from '../../js/highscores.js';
 import { fetchPlayerStats, fetchTopScores } from '../../js/leaderboard.js';
 
 let failed = 0;
@@ -44,6 +44,15 @@ L = stripLayout([5, 50, 95]);
 check('far-apart times all sit on the centre lane', L.dots.every((d) => d.lane === 0));
 check('a small field keeps a minimum axis (20 s)', stripLayout([3, 4, 5]).axisMax >= 20);
 check('bad values are ignored', stripLayout([5, 'x', NaN, -1, 7]).dots.length === 2);
+
+// A strip over only the latest games (the server sends at most 500) must not
+// mark its fastest dot as the all-time best (Codex review on PR #94).
+L = stripLayout([100, 120, 140], { best: 10 });
+check('sample without the all-time best → no green dot', L.dots.every((d) => !d.best));
+L = stripLayout([100, 10, 140], { best: 10 });
+check('sample containing the all-time best → that dot is green', L.dots.filter((d) => d.best).length === 1 && L.dots.find((d) => d.best).value === 10);
+check('medianOf matches percentile_disc (lower middle)', medianOf([9, 12, 20, 30]) === 12 && medianOf([9, 12, 20, 30, 40]) === 20);
+check('medianOf of nothing → null', medianOf([]) === null && medianOf(null) === null);
 
 // ---------- network layer ----------
 function installFetch(status, body) {

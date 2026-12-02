@@ -111,6 +111,7 @@ export const I18N_FR = {
   'player.faster': '← plus rapide',
   'player.slower': 'plus lent →',
   'player.slowerOver': ({ n }) => `+${n} plus lentes →`,
+  'player.stripRecent': ({ n }) => `Les ${n} dernières parties`,
   'player.stripAria': ({ n }) => `Temps des ${n} parties`,
   'player.few': ({ n }) => (n === 1 ? 'Une seule partie sur ce plateau pour l’instant.' : `${n} parties sur ce plateau pour l’instant.`),
   'player.last': ({ ago }) => `Dernière partie ${ago}`,

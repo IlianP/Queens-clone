@@ -39,6 +39,11 @@ const ROWS = [row('Tom', 6, 30), row('', 7, 1), row('Una', 9, 1), row('Kai', 12,
 const TODAY = new Date().toISOString().slice(0, 10);
 const TOM = { games: 30, best: 6, median: 14, last_day: TODAY, rank: 1, players: 3, total_games: 539, boards: 24,
   scores: [12, 14, 14, 33, 28, 30, 14, 14, 18, 10, 8, 10, 6, 9, 14, 23, 10, 7, 8, 8, 21, 6, 14, 18, 12, 6, 28, 22, 23, 20] };
+// More games than scores sent (the server's 500 cap, scaled down): the sample
+// lacks the all-time best of 3 s, so nothing may be green, the dashed line is the
+// SAMPLE's median and a caption names the sample.
+const KAI = { games: 40, best: 3, median: 5, last_day: '2026-11-20', rank: 3, players: 3, total_games: 40, boards: 1,
+  scores: [20, 22, 24, 26, 28] };
 const UNA = { games: 1, best: 9, median: 9, last_day: '2026-09-01', rank: 2, players: 3, total_games: 1, boards: 1, scores: [9] };
 
 const pw = (await import(PLAYWRIGHT)).default;
@@ -62,7 +67,7 @@ async function openGlobal({ locale, width, stats = true }) {
       const name = JSON.parse(req.postData() || '{}').p_name;
       asked.push(name);
       if (!stats) return route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"not found"}' });
-      const body = name === 'Tom' ? [TOM] : name === 'Una' ? [UNA] : [];
+      const body = name === 'Tom' ? [TOM] : name === 'Una' ? [UNA] : name === 'Kai' ? [KAI] : [];
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     let body = [];
@@ -115,6 +120,7 @@ try {
       stripShown: !document.getElementById('player-strip-wrap').hidden,
       few: !document.getElementById('player-few').hidden,
       foot: document.getElementById('player-foot').textContent,
+      note: !document.getElementById('player-strip-note').hidden,
     }));
     check('the server was asked for Tom', asked[0] === 'Tom');
     check('card: name and place', card.name === 'Tom' && /^Platz 1 von 3 Spielern/.test(card.place), `"${card.place}"`);
@@ -122,6 +128,7 @@ try {
     check('card: best and typical time', card.best === '0:06' && card.typical === '0:14');
     check('strip: one dot per game, one best', card.stripShown && !card.few && card.dots === 30 && card.bestDots === 1);
     check('strip: the typical-time line is labelled', card.median === 'typisch 0:14');
+    check('strip: a full sample has no caption', !card.note);
     check('foot: last played and boards', /^Zuletzt gespielt heute · spielt auf 24 Brettern$/.test(card.foot), `"${card.foot}"`);
 
     await page.click('#player-close');
@@ -150,6 +157,22 @@ try {
     check('one game: no strip, the short line instead', !few.strip && few.few === 'Bisher eine Partie auf diesem Brett.');
     check('…no typical time yet', few.typical === '–');
     check('…and "nur hier" for a one-board player', few.sub === 'nur hier');
+    await page.click('#player-close');
+
+    // --- 3b: a sample of the latest games only
+    await page.click('#lb-scores .score-row:nth-child(4) .score-name-btn');
+    await page.waitForFunction(() => document.getElementById('player-name').textContent === 'Kai' &&
+      !document.getElementById('player-body').hidden, null, { timeout: 5000 });
+    const part = await page.evaluate(() => ({
+      green: document.querySelectorAll('#player-strip .player-dot.best').length,
+      dots: document.querySelectorAll('#player-strip .player-dot').length,
+      note: document.getElementById('player-strip-note').hidden ? null : document.getElementById('player-strip-note').textContent,
+      line: document.querySelector('#player-strip .player-strip-median-label')?.textContent || '',
+      tile: document.getElementById('player-typical').textContent,
+    }));
+    check('partial sample: no green dot when the best is not in it', part.green === 0 && part.dots === 5);
+    check('…a caption names the sample', part.note === 'Die letzten 5 Partien', `"${part.note}"`);
+    check('…the line is the sample median, the tile the all-time one', part.line === 'typisch 0:24' && part.tile === '0:05');
     check('no page errors', errors.length === 0, errors[0] || '');
     await page.close();
   }

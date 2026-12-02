@@ -608,7 +608,19 @@ function niceStep(x) {
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
 }
 
-export function stripLayout(scores) {
+// The median the server reports (percentile_disc(0.5): the lower middle value),
+// for a sample the client holds itself — see renderPlayerCard's partial strip.
+export function medianOf(scores) {
+  const vals = (Array.isArray(scores) ? scores : []).map(Number).filter((v) => Number.isFinite(v) && v >= 0);
+  if (vals.length === 0) return null;
+  vals.sort((a, b) => a - b);
+  return vals[Math.floor((vals.length - 1) / 2)];
+}
+
+// `best` (optional): the player's ALL-TIME best. The strip may hold only the
+// latest games (the server sends at most 500), and then its fastest dot is not
+// necessarily the best: only a dot with exactly that value is marked green.
+export function stripLayout(scores, { best: allTimeBest = null } = {}) {
   const vals = (Array.isArray(scores) ? scores : [])
     .map(Number)
     .filter((v) => Number.isFinite(v) && v >= 0);
@@ -625,7 +637,7 @@ export function stripLayout(scores) {
   // Lane order from the centre outwards: 0, -1, +1, -2, +2.
   const laneOffsets = [0, -1, 1, -2, 2].slice(0, STRIP_LANES);
   const placed = laneOffsets.map(() => []);
-  const best = sorted[0];
+  const best = allTimeBest != null && Number.isFinite(Number(allTimeBest)) ? Number(allTimeBest) : sorted[0];
   let bestDone = false;
   let over = 0;
   const dots = sorted.map((v) => {
