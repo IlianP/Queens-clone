@@ -195,7 +195,9 @@ round; the doc behind it has the reasoning, the measurements and the history.
 - `voiceLocal` (on-device recognition + phrase hints) is **on by default** (it beat
   the online recogniser in the owner's own test) and **every failure falls back by
   itself** to the online one: not offered, pack not installable, a download longer
-  than `installTimeoutMs`, or an error before anything was heard. Keep it that way —
+  than `installTimeoutMs`, or an error before anything was heard. **Phrase hints only
+  ever go with on-device recognition** (the online engine rejects them, which would kill
+  the mic) and every fall-back clears them. Keep it that way —
   a default that can break the microphone is not acceptable. The tests pin the
   wiring (`voice-local.mjs`, logic + browser); whether it hears better needs a microphone.
 

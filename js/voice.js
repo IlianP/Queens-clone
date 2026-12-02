@@ -756,8 +756,12 @@ export function createVoiceController(opts = {}) {
         info.note = 'lokal: ' + (e && e.message ? e.message : e);
       }
       try {
+        // Hints ONLY together with on-device recognition: Chromium's online
+        // recogniser rejects a recognition context that carries phrases
+        // (`phrases-not-supported`), so handing them to it would take the
+        // microphone away. Not local → no hints, plain online recognition.
         const Phrase = typeof window !== 'undefined' ? window.SpeechRecognitionPhrase : null;
-        if (Phrase && 'phrases' in rec) {
+        if (info.local && Phrase && 'phrases' in rec) {
           rec.phrases = VOICE_PHRASES.map(([p, boost]) => new Phrase(p, boost));
           info.phrases = VOICE_PHRASES.length;
         }
@@ -771,6 +775,22 @@ export function createVoiceController(opts = {}) {
       prepared = true;
     });
     return preparing;
+  }
+
+  // Back to plain online recognition: no on-device flag, and no phrase hints (the
+  // online recogniser rejects those — see prepare()).
+  function dropLocalSettings() {
+    localActive = false;
+    try {
+      rec.processLocally = false;
+    } catch (e) {
+      /* ignore */
+    }
+    try {
+      if ('phrases' in rec) rec.phrases = [];
+    } catch (e) {
+      /* ignore */
+    }
   }
 
   function build() {
@@ -821,11 +841,15 @@ export function createVoiceController(opts = {}) {
       ) {
         fellBack = true;
         localActive = false;
-        try {
-          rec.processLocally = false;
-        } catch (e) {
-          /* ignore */
-        }
+        dropLocalSettings();
+        if (onInfo) onInfo({ stage: 'fallback', local: false, availability: kind, phrases: 0, note: '' });
+        return;
+      }
+      // The online recogniser refusing the hints (an engine that does reject them,
+      // reached through any route): drop them once and carry on without.
+      if (kind === 'phrases-not-supported' && !fellBack) {
+        fellBack = true;
+        dropLocalSettings();
         if (onInfo) onInfo({ stage: 'fallback', local: false, availability: kind, phrases: 0, note: '' });
         return;
       }

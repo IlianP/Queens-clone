@@ -17,7 +17,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 // successive answers), `noStatics` (no available/install), `noPhrases`,
 // `availableThrows`, `installLog`.
 function fakeBrowser(cfg = {}) {
-  const log = { starts: 0, available: [], installs: 0 };
+  const log = { starts: 0, available: [], installs: 0, badStarts: 0 };
   const answers = Array.isArray(cfg.availability) ? [...cfg.availability] : [cfg.availability ?? 'available'];
   class Rec {
     constructor() {
@@ -27,6 +27,9 @@ function fakeBrowser(cfg = {}) {
     }
     start() {
       log.starts++;
+      // Chromium's ONLINE recogniser rejects a context that carries phrase hints
+      // (`phrases-not-supported`). A start like that is a dead microphone.
+      if (!this.processLocally && this.phrases && this.phrases.length > 0) log.badStarts++;
     }
     stop() {}
   }
@@ -104,8 +107,8 @@ check('phrases: "Dame" is the strongest hint', Math.max(...VOICE_PHRASES.map(([,
   c.start();
   for (let i = 0; i < 3; i++) await tick();
   check('unavailable: not local, says why', infos[0].local === false && infos[0].availability === 'unavailable');
-  check('unavailable: phrases are still handed over', infos[0].phrases === VOICE_PHRASES.length);
-  check('unavailable: listening still starts', log.starts === 1);
+  check('unavailable: NO phrase hints in online mode (the online recogniser rejects them)', infos[0].phrases === 0 && log.rec.phrases.length === 0);
+  check('unavailable: listening still starts, and never with hints in online mode', log.starts === 1 && log.badStarts === 0);
 }
 
 // --- available() throws: caught, noted, listening still starts. ---
@@ -205,12 +208,28 @@ check('phrases: "Dame" is the strongest hint', Math.max(...VOICE_PHRASES.map(([,
   check('fallback: local is on to begin with', log.rec.processLocally === true && log.starts === 1);
   log.rec.onerror({ error: 'language-not-supported' });
   check('fallback: processLocally is switched off', log.rec.processLocally === false);
+  check('fallback: the phrase hints are cleared too (online would reject them)', log.rec.phrases.length === 0);
   check('fallback: the error is NOT reported as a dead microphone', errors.length === 0);
   check('fallback: a "fallback" report is sent', infos.some((i) => i.stage === 'fallback' && i.availability === 'language-not-supported'));
   log.rec.onend(); // the controller's own restart
-  check('fallback: listening restarts through the online recogniser', log.starts === 2 && log.rec.processLocally === false);
+  check('fallback: listening restarts through the online recogniser — without hints', log.starts === 2 && log.rec.processLocally === false && log.badStarts === 0);
   log.rec.onerror({ error: 'language-not-supported' });
   check('fallback: only once — a second error is reported normally', errors.length === 1 && errors[0] === 'language-not-supported');
+}
+{
+  // An engine that answers phrases-not-supported (any route): hints dropped once, mic carries on.
+  const log = fakeBrowser({ availability: 'available' });
+  const infos = [];
+  const errors = [];
+  const c = createVoiceController({ local: true, onInfo: (i) => infos.push(i), onError: (k) => errors.push(k) });
+  c.start();
+  for (let i = 0; i < 4; i++) await tick();
+  log.rec.onerror({ error: 'phrases-not-supported' });
+  check('phrases-not-supported: hints dropped, not reported as an error', log.rec.phrases.length === 0 && errors.length === 0);
+  log.rec.onend();
+  check('phrases-not-supported: restarts in plain online mode', log.starts === 2 && log.badStarts === 0);
+  log.rec.onerror({ error: 'phrases-not-supported' });
+  check('phrases-not-supported: only once', errors.length === 1);
 }
 {
   // After something was heard, an error is not a set-up failure.
