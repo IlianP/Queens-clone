@@ -124,9 +124,24 @@ export function coordLabel(r, c) {
   return colLetter(c) + (r + 1);
 }
 
+// A full stop the recogniser wrote FOR the spoken word "Punkt". It came back
+// from play: "Punkt F7 G7" arrived as ".f7g7", the punctuation strip below
+// turned that into a bare "f7 g7", and with queen-first cycling both cells got
+// queens instead of dots. Punctuation in a transcript sits at the END of a word
+// ("F7.") or of the utterance, never at the very start or glued to the FRONT of
+// a word — so exactly those two places are read as "punkt": a stop (or a
+// bullet-like "·"/"•") opening the transcript, and one standing after a space
+// directly in front of a letter or digit (" .f7"). A trailing "C4." stays plain
+// punctuation: some recognisers add it on their own, and reading it as "Punkt"
+// would quietly turn every bare coordinate into a dot. "1.5" is untouched (no
+// space before the stop).
+function voiceSpokenDots(text) {
+  return text.replace(/^\s*[.·•]+(?=\s*[a-zäöü\d])/i, ' punkt ').replace(/(\s)[.·•]+(?=[a-zäöü\d])/gi, '$1punkt ');
+}
+
 // Lower-case, strip punctuation, collapse whitespace → a token array.
 function voiceNormalize(text) {
-  return String(text == null ? '' : text)
+  return voiceSpokenDots(String(text == null ? '' : text))
     .toLowerCase()
     .replace(/[.,!?;:_/\\&-]/g, ' ')
     .replace(/\s+/g, ' ')
