@@ -75,6 +75,12 @@ export const I18N_PT = {
   'ui.sound.unmute': 'Ativar o som',
   'ui.sound.on': 'Som ligado',
   'ui.sound.off': 'Som desligado',
+  // Top-bar theme button: the accessible name says what a press does, the
+  // tooltip how it is now (same split as the sound button).
+  'ui.theme.toDark': 'Mudar para o tema escuro',
+  'ui.theme.toLight': 'Mudar para o tema claro',
+  'ui.theme.light': 'Tema claro',
+  'ui.theme.dark': 'Tema escuro',
   'ui.footerHint':
     'Um toque por casa: vazia → ponto → 👑 → vazia. Uma rainha por linha, coluna e cor – e nenhuma pode encostar em outra.',
 

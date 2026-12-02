@@ -64,6 +64,12 @@ export const I18N_EN = {
   'ui.sound.unmute': 'Unmute sound',
   'ui.sound.on': 'Sound on',
   'ui.sound.off': 'Sound off',
+  // Top-bar theme button: the accessible name says what a press does, the
+  // tooltip how it is now (same split as the sound button).
+  'ui.theme.toDark': 'Switch to dark mode',
+  'ui.theme.toLight': 'Switch to light mode',
+  'ui.theme.light': 'Light mode',
+  'ui.theme.dark': 'Dark mode',
   'ui.footerHint':
     'One tap per cell: empty → dot → 👑 → empty. One queen per row, column and colour – and no two may touch.',
 

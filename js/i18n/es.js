@@ -63,6 +63,12 @@ export const I18N_ES = {
   'ui.sound.unmute': 'Activar el sonido',
   'ui.sound.on': 'Sonido activado',
   'ui.sound.off': 'Sonido silenciado',
+  // Top-bar theme button: the accessible name says what a press does, the
+  // tooltip how it is now (same split as the sound button).
+  'ui.theme.toDark': 'Cambiar al tema oscuro',
+  'ui.theme.toLight': 'Cambiar al tema claro',
+  'ui.theme.light': 'Tema claro',
+  'ui.theme.dark': 'Tema oscuro',
   'ui.footerHint':
     'Un toque por casilla: vacía → punto → 👑 → vacía. Una reina por fila, columna y color, y ninguna puede tocar a otra.',
 

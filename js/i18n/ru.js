@@ -113,6 +113,12 @@ export const I18N_RU = {
   'ui.sound.unmute': 'Включить звук',
   'ui.sound.on': 'Звук включён',
   'ui.sound.off': 'Звук выключен',
+  // Top-bar theme button: the accessible name says what a press does, the
+  // tooltip how it is now (same split as the sound button).
+  'ui.theme.toDark': 'Включить тёмную тему',
+  'ui.theme.toLight': 'Включить светлую тему',
+  'ui.theme.light': 'Светлая тема',
+  'ui.theme.dark': 'Тёмная тема',
   'ui.footerHint':
     'Одно касание на клетку: пусто → точка → 👑 → пусто. По одному ферзю в каждой строке, колонке и цвете — и никакие два не должны соприкасаться.',
 

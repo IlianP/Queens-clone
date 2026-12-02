@@ -14,6 +14,7 @@ export const MIN_SIZE = 5;
 // absolute bound any stored value must respect.
 export const MAX_SIZE = 14;
 export const MAX_NICKNAME_LENGTH = 20;
+export const THEMES = ['auto', 'light', 'dark'];
 export const DEFAULTS = {
   // '' = decide from the browser (see resolveLanguage in js/i18n.js). Only an
   // explicit pick is stored as a code, so a player who never chose keeps
@@ -26,6 +27,9 @@ export const DEFAULTS = {
   debugExtended: false,
   introAnimation: true,
   nickname: '',
+  // 'auto' follows the device (prefers-color-scheme); 'light' / 'dark' are the
+  // viewer's explicit pick from the top-bar button. See nextTheme().
+  theme: 'auto',
   sound: true,
   voice: false,
   voiceEdgeLabels: false,
@@ -55,6 +59,23 @@ export function clampSize(n) {
   return Math.max(MIN_SIZE, Math.min(MAX_SIZE, n));
 }
 
+// What the page actually looks like for a stored preference: an explicit pick
+// wins, 'auto' defers to the device. `systemDark` is the prefers-color-scheme
+// match, passed in so this stays pure (no browser globals, Node-testable).
+export function effectiveTheme(theme, systemDark) {
+  if (theme === 'light' || theme === 'dark') return theme;
+  return systemDark ? 'dark' : 'light';
+}
+
+// The top-bar button is a plain flip of what the player SEES, not a three-way
+// cycle: on a dark device 'auto' and 'dark' look the same, so a cycle would have
+// a dead tap. A flip that lands back on what the device would show is stored as
+// 'auto' rather than as a pin, so the page keeps following the device.
+export function nextTheme(theme, systemDark) {
+  const flipped = effectiveTheme(theme, systemDark) === 'dark' ? 'light' : 'dark';
+  return flipped === effectiveTheme('auto', systemDark) ? 'auto' : flipped;
+}
+
 export function loadSettings() {
   try {
     const raw = localStorage.getItem(KEY);
@@ -73,6 +94,7 @@ export function loadSettings() {
       introAnimation:
         typeof s.introAnimation === 'boolean' ? s.introAnimation : DEFAULTS.introAnimation,
       nickname: sanitizeNickname(s.nickname),
+      theme: THEMES.includes(s.theme) ? s.theme : DEFAULTS.theme,
       sound: typeof s.sound === 'boolean' ? s.sound : DEFAULTS.sound,
       voice: typeof s.voice === 'boolean' ? s.voice : DEFAULTS.voice,
       voiceEdgeLabels:
