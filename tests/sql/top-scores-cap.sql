@@ -15,6 +15,10 @@
 --      shown rows are exactly their best ones, and `hidden` says how many
 --      rows the cap is holding back.
 --   6. The visible rows keep the list's total order.
+--   7. A MATURE bucket (queens_best_only_from() = 100 submissions, counted
+--      over the whole bucket) shows only each player's best row — on the
+--      period tab too — while anonymous rows still each stand alone.
+--   8. queens_clean_name() stores a typed placeholder ("Anonym", …) as empty.
 --
 -- ⚠ Run this against a THROWAWAY local database only. It TRUNCATES
 -- public.scores. Never point it at the live project. Setup as in the header of
@@ -136,6 +140,60 @@ begin
   if n <> 5 then raise warning '4) all-time cap should be 5, got %', n; bad := bad + 1; end if;
   select min(per_player) into n from public.top_scores(8, 'hard', 10, now() - interval '90 days');
   if n <> 10 then raise warning '4) window cap should be 10 (one player inside), got %', n; bad := bad + 1; end if;
+
+  -- 7) Maturity: 99 submissions keep the dynamic cap, the 100th switches to
+  --    one row per player.
+  truncate public.scores;
+  if public.queens_best_only_from() <> 100 then
+    raise warning '7) threshold expected 100, is %', public.queens_best_only_from(); bad := bad + 1;
+  end if;
+  for i in 1..60 loop perform pg_temp.put('Viel', 8, 'hard', 100 + i); end loop;
+  for i in 1..30 loop perform pg_temp.put('Mittel', 8, 'hard', 120 + i); end loop;
+  for i in 1..9  loop perform pg_temp.put('Neu', 8, 'hard', 140 + i); end loop;
+  -- 99 rows, 3 players, 50 places -> still ceil(50/3) = 17
+  select min(per_player) into n from public.top_scores(8, 'hard', 50);
+  if n <> 17 then raise warning '7) 99 submissions should keep cap 17, got %', n; bad := bad + 1; end if;
+  perform pg_temp.put('Neu', 8, 'hard', 99);  -- the 100th, and Neu's new best
+  select count(*) as rows, min(per_player) as cap, min(hidden) as held, count(distinct name) as players
+    into v from public.top_scores(8, 'hard', 50);
+  if v.rows <> 3 or v.cap <> 1 or v.players <> 3 or v.held <> 97 then
+    raise warning '7) 100 submissions: expected 3 rows / 3 players at cap 1 with 97 hidden, got % / % at % with %', v.rows, v.players, v.cap, v.held; bad := bad + 1;
+  end if;
+  if (select string_agg(name || ':' || seconds, ' ' order by seconds) from public.top_scores(8, 'hard', 50))
+     <> 'Neu:99 Viel:101 Mittel:121' then
+    raise warning '7) mature list should be each player''s best in order, got %',
+      (select string_agg(name || ':' || seconds, ' ' order by seconds) from public.top_scores(8, 'hard', 50)); bad := bad + 1;
+  end if;
+  if (select count(*) from public.scores where size = 8 and difficulty = 'hard') <> 100 then
+    raise warning '7) maturity deleted rows'; bad := bad + 1;
+  end if;
+  -- The period tab follows the bucket's maturity, not its own row count: only
+  -- 'Neu' (2 rows) played in the window, yet the cap is 1 there as well.
+  update public.scores set created_at = now() - interval '200 days' where name <> 'Neu';
+  update public.scores set created_at = now() - interval '200 days' where name = 'Neu' and seconds > 141;
+  select count(*) as rows, min(per_player) as cap into v
+    from public.top_scores(8, 'hard', 50, now() - interval '90 days');
+  if v.rows <> 1 or v.cap <> 1 then
+    raise warning '7) mature window should show Neu once at cap 1, got % rows at %', v.rows, v.cap; bad := bad + 1;
+  end if;
+  -- Anonymous rows in a mature bucket: never merged, each still shows.
+  for i in 1..5 loop perform pg_temp.put('', 8, 'hard', 90 + i); end loop;
+  select count(*) into n from public.top_scores(8, 'hard', 50) where name = '';
+  if n <> 5 then raise warning '7) all 5 anonymous rows should show in a mature bucket, % do', n; bad := bad + 1; end if;
+  -- Another bucket is untouched by this one's maturity.
+  for i in 1..10 loop perform pg_temp.put('Viel', 8, 'medium', 100 + i); end loop;
+  select min(per_player) into n from public.top_scores(8, 'medium', 50);
+  if n <> 50 then raise warning '7) an immature bucket keeps its own cap, got %', n; bad := bad + 1; end if;
+
+  -- 8) A typed placeholder is stored as an empty name.
+  if public.queens_clean_name('Anonym') <> '' or public.queens_clean_name('  ANONYMOUS ') <> ''
+     or public.queens_clean_name('Аноним') <> '' or public.queens_clean_name('anónimo') <> '' then
+    raise warning '8) placeholders should clean to empty'; bad := bad + 1;
+  end if;
+  if public.queens_clean_name('  Anna   Lena ') <> 'Anna Lena' or public.queens_clean_name('Anonym2') <> 'Anonym2'
+     or public.queens_clean_name(null) <> '' or length(public.queens_clean_name(repeat('x', 40))) <> 20 then
+    raise warning '8) ordinary names must be cleaned as before'; bad := bad + 1;
+  end if;
 
   -- An empty bucket answers with no rows, not an error.
   select count(*) into n from public.top_scores(14, 'hard', 50);

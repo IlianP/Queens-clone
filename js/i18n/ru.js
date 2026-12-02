@@ -119,8 +119,6 @@ export const I18N_RU = {
   'ui.theme.toLight': 'Включить светлую тему',
   'ui.theme.light': 'Светлая тема',
   'ui.theme.dark': 'Тёмная тема',
-  'ui.footerHint':
-    'Одно касание на клетку: пусто → точка → 👑 → пусто. По одному ферзю в каждой строке, колонке и цвете — и никакие два не должны соприкасаться.',
 
   // ---------- board messages ----------
   'msg.almost': 'Почти! Конфликты ещё остались.',
@@ -141,7 +139,7 @@ export const I18N_RU = {
   'score.empty': 'Записей пока нет — стань первым!',
   // «Не больше» takes the genitive: одной записи, трёх/семнадцати записей.
   'score.capNote': ({ perPlayer, hidden }) =>
-    `Не больше ${ruPlural(perPlayer, 'записи', 'записей', 'записей')} на игрока · скрыто ещё ${hidden}`,
+    `${perPlayer === 1 ? 'Только лучшая запись каждого игрока' : `Не больше ${ruPlural(perPlayer, 'записи', 'записей', 'записей')} на игрока`} · скрыто ещё ${hidden}`,
   'score.anonymous': 'Аноним',
   'score.you': 'Ты',
   // `unit` arrives as an Intl unit kind ('day', 'month', …), never as a word —
@@ -285,6 +283,7 @@ export const I18N_RU = {
   'settings.voice.unsupported': ' Примечание: в этом браузере недоступно.',
   'settings.voice.germanOnly':
     ' Голосовые команды пока есть только на немецком — переключи язык на Deutsch, чтобы ими пользоваться.',
+  'settings.moreOptions': 'Дополнительно',
   'settings.voiceEdge.label': 'Крупные координаты по краю',
   'settings.voiceEdge.hint':
     'Показывает буквы колонок и номера строк крупно по краю поля — как на шахматной доске — вместо мелких меток в углу каждой клетки.',

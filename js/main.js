@@ -123,7 +123,7 @@ const dom = {
   hintClose: el('hint-close'),
   debugMode: el('debug-mode'),
   debugExtended: el('debug-extended'),
-  debugExtendedField: el('debug-extended-field'),
+  debugSubOptions: el('debug-sub-options'),
   debugCopy: el('debug-copy'),
   loading: el('loading'),
   partyOverlay: el('party-overlay'),
@@ -179,11 +179,9 @@ const dom = {
   introAnimation: el('intro-animation'),
   voiceMode: el('voice-mode'),
   voiceModeHint: el('voice-mode-hint'),
-  voiceEdgeField: el('voice-edge-field'),
   voiceEdgeMode: el('voice-edge-mode'),
-  voiceQueenFirstField: el('voice-queen-first-field'),
   voiceQueenFirst: el('voice-queen-first'),
-  voiceLocalField: el('voice-local-field'),
+  voiceSubOptions: el('voice-sub-options'),
   voiceLocal: el('voice-local'),
   settingsApply: el('settings-apply'),
   settingsClose: el('settings-close'),
@@ -1644,7 +1642,9 @@ async function onWinSubmit() {
     settings.nickname = typed; // remember a real name for next time
     saveSettings(settings);
   }
-  const name = typed || settings.nickname;
+  // sanitizeName also empties a typed placeholder ("Anonym"), so the server,
+  // the local list and player_rank all see the same anonymous submission.
+  const name = sanitizeName(typed || settings.nickname);
 
   commitPendingWin(name); // always record locally first (no-op if already saved)
   if (winTab === 'local') renderWinLocal();
@@ -2481,7 +2481,7 @@ function updateDebugButton() {
 // the settings modal only while the Debug switch is checked (mirrors how the edge
 // coordinate option tracks the Voice Mode switch).
 function updateDebugSubOptions() {
-  dom.debugExtendedField.hidden = !dom.debugMode.checked;
+  dom.debugSubOptions.hidden = !dom.debugMode.checked;
 }
 
 function cellList(pred) {
@@ -3869,11 +3869,16 @@ function applyVoiceSetting() {
 // Voice Mode on, so they're shown in the settings modal only while the Voice Mode
 // switch is checked (and the feature is actually available — browser support plus
 // the German UI).
-function updateVoiceSubOptions() {
+//
+// They live in one fold (#voice-sub-options) so the card stays short: folded on
+// a fresh page even when Voice Mode is already on, unfolded the moment the
+// switch is turned on (that is when its options are news), and after that left
+// as the player set it for the rest of the page's life — in memory only, a
+// remembered fold is not worth a stored preference.
+function updateVoiceSubOptions({ justEnabled = false } = {}) {
   const hidden = !(voiceAvailable() && dom.voiceMode.checked);
-  dom.voiceEdgeField.hidden = hidden;
-  dom.voiceQueenFirstField.hidden = hidden;
-  dom.voiceLocalField.hidden = hidden;
+  dom.voiceSubOptions.hidden = hidden;
+  if (justEnabled && !hidden) dom.voiceSubOptions.open = true;
 }
 
 dom.voiceListen.addEventListener('click', () => {
@@ -3883,7 +3888,7 @@ dom.voiceListen.addEventListener('click', () => {
 dom.voiceMode.addEventListener('change', () => {
   settings.voice = dom.voiceMode.checked;
   saveSettings(settings);
-  updateVoiceSubOptions();
+  updateVoiceSubOptions({ justEnabled: settings.voice });
   applyVoiceSetting();
 });
 dom.voiceEdgeMode.addEventListener('change', () => {

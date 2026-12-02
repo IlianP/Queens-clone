@@ -71,8 +71,6 @@ export const I18N_FR = {
   'ui.theme.toLight': 'Passer au thème clair',
   'ui.theme.light': 'Thème clair',
   'ui.theme.dark': 'Thème sombre',
-  'ui.footerHint':
-    'Un appui par case : vide → point → 👑 → vide. Une dame par ligne, colonne et couleur – et aucune ne doit en toucher une autre.',
 
   // ---------- board messages ----------
   'msg.almost': 'Presque ! Il reste des conflits.',
@@ -92,7 +90,7 @@ export const I18N_FR = {
   // ---------- score lists ----------
   'score.empty': 'Aucune entrée pour le moment – à toi d’ouvrir le classement !',
   'score.capNote': ({ perPlayer, hidden }) =>
-    `Au plus ${frPlural(perPlayer, 'entrée', 'entrées')} par joueur · ${frPlural(hidden, 'autre masquée', 'autres masquées')}`,
+    `${perPlayer === 1 ? 'Meilleure entrée de chaque joueur' : `Au plus ${frPlural(perPlayer, 'entrée', 'entrées')} par joueur`} · ${frPlural(hidden, 'autre masquée', 'autres masquées')}`,
   'score.anonymous': 'Anonyme',
   'score.you': 'Toi',
   // `unit` arrives as an Intl unit kind ('day', 'month', …), never as a word —
@@ -227,6 +225,7 @@ export const I18N_FR = {
   'settings.voice.unsupported': ' Remarque : indisponible dans ce navigateur.',
   'settings.voice.germanOnly':
     ' Les commandes vocales n’existent qu’en allemand pour l’instant – passe la langue sur Deutsch pour les utiliser.',
+  'settings.moreOptions': 'Plus d’options',
   'settings.voiceEdge.label': 'Grandes coordonnées sur le bord',
   'settings.voiceEdge.hint':
     'Affiche les lettres de colonne et les numéros de ligne en grand sur le bord de la grille – comme sur un échiquier – au lieu de les mettre en petit dans le coin de chaque case.',

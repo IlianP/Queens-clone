@@ -1229,14 +1229,6 @@ html[data-i18n-ready] .app {
   }
 }
 
-.hint {
-  text-align: center;
-  color: var(--muted);
-  font-size: 0.85rem;
-  line-height: 1.4;
-  padding: 0 8px;
-}
-
 /* ---------- Overlays ---------- */
 .overlay {
   position: fixed;
@@ -1858,6 +1850,72 @@ html[data-i18n-ready] .app {
 }
 .switch:checked::after {
   transform: translateX(20px);
+}
+
+/* Sub-options (Voice Mode's three, Debug's one) sit indented under their
+   parent switch behind a thin rule, so they read as belonging to it rather than
+   as more top-level settings, and are tighter than a top-level field. Voice
+   Mode's group is a <details> fold (closed on a fresh page). `[hidden]` must
+   win over the display rules below, exactly like `.field[hidden]`. */
+.sub-options {
+  display: block;
+  margin: -6px 0 16px 4px;
+  padding-left: 12px;
+  border-left: 2px solid var(--cell-line);
+}
+.sub-options[hidden] {
+  display: none;
+}
+.sub-options .sub-field {
+  margin: 10px 0;
+}
+.sub-options .sub-field .field-label {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.sub-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  list-style: none;
+  touch-action: manipulation;
+}
+.sub-summary::-webkit-details-marker {
+  display: none;
+}
+/* A chevron drawn from two borders: right-pointing when folded, down when open. */
+.sub-summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+  flex: none;
+}
+.sub-options[open] > .sub-summary::before {
+  transform: rotate(45deg);
+}
+.sub-count {
+  min-width: 1.5em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 0.78rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sub-summary::before {
+    transition: none;
+  }
 }
 
 .settings-note {

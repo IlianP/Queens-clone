@@ -49,7 +49,7 @@ Run these after touching:
 | a region grower or `tools/lib/board-metrics.mjs` | `blocky-style` / `frame-style` / `strips-style` / `style-metrics` (all `tests/logic/`) |
 | any UI string | `node tests/logic/verify-i18n.mjs` |
 | `js/voice.js` | `node tests/logic/voice-parse.mjs`, `voice-local.mjs`; browser: `voice-mode.mjs`, `voice-local.mjs` |
-| `js/highscores.js` | `percentile.mjs`; browser `win-feedback.mjs` |
+| `js/highscores.js` | `percentile.mjs`, `placeholder-names.mjs`; browser `win-feedback.mjs` |
 | `js/leaderboard.js` or `docs/leaderboard-setup.sql` | `leaderboard-period.mjs`, `player-rank.mjs`; the SQL files in `tests/sql/` (throwaway local Postgres only — header of each file) |
 | `js/stats.js` | `node tests/logic/stats.mjs` |
 | the win card / `.win-card` CSS | `node tests/browser/win-card-layout.mjs` |
@@ -95,7 +95,7 @@ puzzle solution is `cols[r]` = the column of the queen in row `r`.
 | `js/leaderboard.js` | Optional global leaderboard via Supabase REST; **network layer**, no DOM. Reads (`fetchTopScores` — optional `{ since }` window, `created_at` per row — `fetchBucketCounts`, and `fetchPlayerRank` — the rank among **players** rather than entries) fail soft to `null` (offline/unconfigured/CSP/SQL-not-re-run) so the game stays local-only — mirrors `drawLevel`'s fallback. `submitScore` fails soft too, but to `{ failed: true, attempts }` rather than a bare `null`, so a caller can tell *why* — `attempts` is every `rpcOnce()` try (HTTP status / retriable / error text); `main.js`'s `copySubmitFailureDebug` is the consumer |
 | `js/i18n.js` | Translation layer: `t(key, params)`, `resolveLanguage`, the pack registry. **Pure** — no DOM, no browser globals at import time, so Node can import it (`js/hint.js` depends on it and the logic tests import that). Mirrors the audio/voice/leaderboard layering |
 | `js/i18n/en.js`, `de.js`, `fr.js`, `es.js`, `pt.js`, `ru.js` | The language packs. Flat `key → string \| (params) => string` maps, one identical key set per language — `tests/logic/verify-i18n.mjs` fails CI otherwise. Each pack owns its own plural/ordinal/percent helpers and its own noun choices; every pack pins the piece to the local name of the *n*-queens problem (`dame` / `reina` / `rainha` / `ферзь`). See "Grammar lives in the pack" below for what that buys |
-| `js/settings.js` | Preferences (language/size/difficulty/quick mode/debug/sound/theme/voice) + last nickname in `localStorage` — highscores live in their own key; no live game state is persisted. Settings sub-options (`debugExtended`, edge-coords) hide via the `hidden` attribute — and `.field[hidden]` must win over `.toggle-field { display:flex }`, or they'd stay visible |
+| `js/settings.js` | Preferences (language/size/difficulty/quick mode/debug/sound/theme/voice) + last nickname in `localStorage` — highscores live in their own key; no live game state is persisted. Settings sub-options sit in a `.sub-options` group under their parent switch (Voice Mode's three in a `<details>` fold, Debug's one in a plain group) and the **group** hides via the `hidden` attribute — `.sub-options[hidden]` / `.field[hidden]` must win over their `display` rules, or they'd stay visible |
 | `js/audio.js` | Minimalist sound effects synthesised on the fly with the Web Audio API (no asset files, CSP-safe in the Artifact); **audio layer, no DOM**. Muting is an in-memory flag driven by the `sound` preference; every call fails soft so audio never blocks the game |
 | `js/voice.js` | Voice Mode (Beta): `parseVoiceCommand(transcript, N)` is a **pure** German-transcript → command parser (Node-testable); `createVoiceController(...)` / `voiceSupported()` wrap the Web Speech API as a recognition layer that fails soft where it is missing; `pickVoiceAlternative` chooses among the recogniser's alternatives. Grammar, mis-hearing handling, the replay guards and the experimental on-device switch: **`docs/voice-mode.md`** |
 | `js/stats.js` | Anonymous play counters ("pings"): `bumpStat(kind, {size, difficulty})` posts a counter increment to `bump_stat`, `statsSource(env)` is the **pure**, Node-testable rule that decides whether a page counts as `web` / `test` / `dev`. **Network layer, no DOM**, fire-and-forget — returns nothing, so no caller can await a counter — and fails soft everywhere, including a one-shot latch that stops asking after a 404/401/403. Reads `js/leaderboard.js`'s exported `SUPABASE_*` config rather than keeping a second copy. See "The weekly activity report" |
@@ -236,7 +236,11 @@ round; the doc behind it has the reasoning, the measurements and the history.
 - **Rank players, not entries** (`player_rank`; the key is a *pair*, never a text
   prefix; anonymous rows are identified by `submission_id`); the list shows a
   dynamic **per-player cap** — display only, nothing is deleted, and it says so
-  (`score.capNote`). Two thresholds for two units (`MIN_GLOBAL_FOR_PERCENTILE` vs
+  (`score.capNote`); from **100 submissions** in a bucket
+  (`queens_best_only_from()`, whole bucket, both tabs) it is **one row per
+  player**. A typed placeholder ("Anonym", …) is stored empty on both sides
+  (`sanitizeName` / `queens_clean_name`, kept in step by `placeholder-names.mjs`)
+  — anonymous rows are never merged. Two thresholds for two units (`MIN_GLOBAL_FOR_PERCENTILE` vs
   `…_PLAYERS_…`).
 - Relative feedback uses a second store (`queens-clone-solves`); reconcile it with
   the top list only through `mergeSolveSamples` — **never concatenate**. Time-based

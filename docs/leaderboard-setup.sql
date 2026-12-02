@@ -125,6 +125,24 @@ create or replace function public.queens_min_seconds(p_size int)
   select 1;
 $$;
 
+-- 3b) Name säubern ------------------------------------------------------------
+-- Leerraum zusammenziehen, auf 20 Zeichen kappen – und den Platzhalter, unter dem
+-- ein namenloser Eintrag ANGEZEIGT wird ("Anonym" in jeder Sprache der
+-- Oberfläche), als leeren Namen speichern. Wer ihn eintippt, meint "kein Name";
+-- als echter Name fielen sonst alle, die "Anonym" tippen, zu EINEM Spieler
+-- zusammen (der Spielerschlüssel in top_scores/player_rank vergleicht Namen
+-- ohne Groß-/Kleinschreibung). Dieselbe Liste steht in js/highscores.js
+-- (PLACEHOLDER_NAMES); tests/logic/placeholder-names.mjs gleicht beide ab.
+create or replace function public.queens_clean_name(p_name text)
+  returns text language sql immutable as $$
+  select case
+           when lower(v.n) in ('anonym', 'anonymous', 'anonyme', 'anónimo', 'anonimo', 'anônimo', 'аноним')
+           then ''
+           else v.n
+         end
+    from (select left(btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 20) as n) v;
+$$;
+
 -- 4) Eintragen: prüft serverseitig, rechnet den Score, gibt Rang + Gesamt -----
 create or replace function public.submit_score(
   p_name text, p_size int, p_difficulty text,
@@ -144,7 +162,7 @@ begin
   -- ein gespeichertes "Anonym" würde für immer in der Sprache stehen, in der es
   -- geschrieben wurde. Den Platzhalter setzt der Client beim Anzeigen, also in
   -- der Sprache der lesenden Person (renderScoreList in js/main.js).
-  v_name := left(btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 20);
+  v_name := public.queens_clean_name(p_name);
 
   -- Wertebereiche prüfen.
   if p_size < 5 or p_size > 14 then raise exception 'bad size'; end if;
@@ -203,7 +221,7 @@ declare
   v_id bigint; v_at timestamptz; v_size int; v_difficulty text; v_seconds int;
 begin
   if p_submission_id is null then raise exception 'missing submission id'; end if;
-  v_name := left(btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 20);
+  v_name := public.queens_clean_name(p_name);
   if p_size < 5 or p_size > 14 then raise exception 'bad size'; end if;
   if p_difficulty not in ('easy', 'medium', 'hard') then raise exception 'bad difficulty'; end if;
   if p_seconds is null or p_seconds < queens_min_seconds(p_size) or p_seconds > 86400 then
@@ -268,7 +286,7 @@ declare
   v_id bigint; v_at timestamptz; v_size int; v_difficulty text; v_seconds int;
 begin
   if p_submission_id is null then raise exception 'missing submission id'; end if;
-  v_name := left(btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), 20);
+  v_name := public.queens_clean_name(p_name);
   if p_size < 5 or p_size > 14 then raise exception 'bad size'; end if;
   if p_difficulty not in ('easy', 'medium', 'hard') then raise exception 'bad difficulty'; end if;
   if p_seconds is null or p_seconds < queens_min_seconds(p_size) or p_seconds > 86400 then
@@ -348,6 +366,17 @@ $checked$;
 -- viele Zeilen der Deckel in diesem Ausschnitt zurückhält, damit die Oberfläche
 -- das sagen kann, statt Einträge scheinbar verschwinden zu lassen.
 --
+-- AB 100 EINREICHUNGEN NUR NOCH DER BESTE JE SPIELER (seit 2026-12). Der
+-- dynamische Deckel ist für die Anlaufzeit gedacht, in der wenige Namen eine
+-- Liste füllen sollen. Hat ein Bucket (Größe × Schwierigkeit) einmal 100
+-- Einreichungen, ist er "erwachsen": dann zeigt die Liste je Spieler genau
+-- seinen besten Eintrag, Listenplatz und Spielerrang (player_rank) fallen
+-- zusammen. Gezählt wird über den GANZEN Bucket, nicht über das Zeitfenster –
+-- die Schwelle beschreibt, wie reif die Wertung ist, und der Zeitraum-Reiter
+-- desselben Buckets soll nicht nach anderen Regeln zählen als die Gesamtliste.
+-- Die Zahl steht in queens_best_only_from() (5a), damit die Tests sie nicht
+-- abschreiben müssen.
+--
 -- Der Spielerschlüssel ist exakt der von player_rank() (5c): ein Paar aus
 -- Anonym-Kennzeichen und Text, namenlose Zeilen jede für sich. Anonyme
 -- Einreichungen werden also nie zusammengefasst und nie gekappt.
@@ -361,6 +390,11 @@ $checked$;
 -- innerhalb der Transaktion des Ausroll-Workflows nicht sichtbar für andere;
 -- beim Kopieren von Hand fällt ein Aufruf genau in dieser Lücke im Spiel auf
 -- "nicht erreichbar" zurück, was folgenlos ist. Daten werden nicht angefasst.
+-- 5a) Ab wie vielen Einreichungen je Bucket die Liste nur noch den besten
+-- Eintrag je Spieler zeigt (siehe "AB 100 EINREICHUNGEN" oben).
+create or replace function public.queens_best_only_from()
+  returns int language sql immutable as $$ select 100 $$;
+
 drop function if exists public.top_scores(int, text, int);
 drop function if exists public.top_scores(int, text, int, timestamptz);
 create or replace function public.top_scores(
@@ -392,8 +426,14 @@ create or replace function public.top_scores(
       from bucket b
   ),
   cap as (
-    select greatest(1, ceil((select n from lim)::numeric
-                            / greatest(count(distinct (b.anon, b.pkey)), 1)))::int as per_player
+    select case
+             when (select count(*) from public.scores s
+                    where s.size = p_size and s.difficulty = p_difficulty)
+                  >= public.queens_best_only_from()
+             then 1
+             else greatest(1, ceil((select n from lim)::numeric
+                                   / greatest(count(distinct (b.anon, b.pkey)), 1)))
+           end::int as per_player
       from bucket b
   )
   select r.name, r.seconds, r.hints, r.mistakes, r.checks, r.score, r.created_at,
@@ -691,6 +731,14 @@ grant select on public.play_stats to service_role;
 -- Die ganze Datei erneut auszuführen ist immer sicher (alles ist `if not exists`
 -- bzw. `create or replace`, keine Daten werden angefasst). Wer nur die Änderung
 -- will, führt genau diesen Block aus:
+--
+--   2026-12: Ab 100 Einreichungen je Bucket nur noch der beste Eintrag je
+--   Spieler (top_scores, Abschnitt 5; Schwelle in queens_best_only_from(), 5a).
+--   Rückgabespalten unverändert, nichts wird gelöscht. Dazu queens_clean_name()
+--   (3b): ein eingetippter Platzhalter ("Anonym", "Anonymous", …) wird als leerer
+--   Name gespeichert, damit nicht alle, die ihn tippen, zu einem Spieler
+--   verschmelzen; alle submit_score()-Varianten rufen sie. Ohne diese Migration
+--   bleibt es beim dynamischen Deckel – der Client braucht sie nicht.
 --
 --   2026-09: Deckel pro Spieler in der globalen Liste (top_scores, Abschnitt 5).
 --   Jeder Spieler zeigt höchstens aufrunden(p_limit / Spieler im Bucket) seiner

@@ -69,8 +69,6 @@ export const I18N_ES = {
   'ui.theme.toLight': 'Cambiar al tema claro',
   'ui.theme.light': 'Tema claro',
   'ui.theme.dark': 'Tema oscuro',
-  'ui.footerHint':
-    'Un toque por casilla: vacía → punto → 👑 → vacía. Una reina por fila, columna y color, y ninguna puede tocar a otra.',
 
   // ---------- board messages ----------
   'msg.almost': '¡Casi! Todavía hay conflictos.',
@@ -90,7 +88,7 @@ export const I18N_ES = {
   // ---------- score lists ----------
   'score.empty': 'Aún no hay entradas: ¡estrena tú la clasificación!',
   'score.capNote': ({ perPlayer, hidden }) =>
-    `Como máximo ${esPlural(perPlayer, 'entrada', 'entradas')} por jugador · ${esPlural(hidden, 'oculta más', 'ocultas más')}`,
+    `${perPlayer === 1 ? 'Solo la mejor entrada de cada jugador' : `Como máximo ${esPlural(perPlayer, 'entrada', 'entradas')} por jugador`} · ${esPlural(hidden, 'oculta más', 'ocultas más')}`,
   'score.anonymous': 'Anónimo',
   'score.you': 'Tú',
   // `unit` arrives as an Intl unit kind ('day', 'month', …), never as a word —
@@ -225,6 +223,7 @@ export const I18N_ES = {
   'settings.voice.unsupported': ' Nota: no disponible en este navegador.',
   'settings.voice.germanOnly':
     ' Por ahora los comandos de voz solo existen en alemán: cambia el idioma a Deutsch para usarlos.',
+  'settings.moreOptions': 'Más opciones',
   'settings.voiceEdge.label': 'Coordenadas grandes en el borde',
   'settings.voiceEdge.hint':
     'Muestra las letras de columna y los números de fila en grande en el borde del tablero, como en un tablero de ajedrez, en lugar de en pequeño en la esquina de cada casilla.',

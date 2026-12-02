@@ -109,10 +109,6 @@
         </div>
       </main>
 
-      <footer class="hint" data-i18n="ui.footerHint">
-        One tap per cell: empty → dot → 👑 → empty. One queen per row, column and
-        colour – and no two may touch.
-      </footer>
     </div>
 
     <!-- Brief celebratory confetti burst on a win (reuses the party-mode
@@ -270,32 +266,36 @@
           <input type="checkbox" id="voice-mode" class="switch" />
         </label>
 
-        <!-- Sub-option, revealed only while Voice Mode is enabled. -->
-        <label class="field toggle-field voice-suboption" id="voice-edge-field" hidden>
-          <span>
-            <span class="field-label" data-i18n="settings.voiceEdge.label">Large coordinates along the edge</span>
-            <span class="field-hint" data-i18n="settings.voiceEdge.hint">Shows the column letters and row numbers large along the edge of the board – like a chessboard – instead of small in each cell’s corner.</span>
-          </span>
-          <input type="checkbox" id="voice-edge-mode" class="switch" />
-        </label>
+        <!-- Voice Mode's sub-options, grouped under their switch: shown only while
+             Voice Mode is on (updateVoiceSubOptions hides the whole group), and
+             folded away by default so the card stays short. Turning Voice Mode
+             on unfolds it once, since that is when its options are news. -->
+        <details class="sub-options" id="voice-sub-options" hidden>
+          <summary class="sub-summary"><span data-i18n="settings.moreOptions">More options</span> <span class="sub-count">3</span></summary>
+          <label class="field toggle-field sub-field" id="voice-edge-field">
+            <span>
+              <span class="field-label" data-i18n="settings.voiceEdge.label">Large coordinates along the edge</span>
+              <span class="field-hint" data-i18n="settings.voiceEdge.hint">Shows the column letters and row numbers large along the edge of the board – like a chessboard – instead of small in each cell’s corner.</span>
+            </span>
+            <input type="checkbox" id="voice-edge-mode" class="switch" />
+          </label>
 
-        <!-- Sub-option, revealed only while Voice Mode is enabled. -->
-        <label class="field toggle-field voice-suboption" id="voice-queen-first-field" hidden>
-          <span>
-            <span class="field-label" data-i18n="settings.voiceQueenFirst.label">Coordinate places a queen first</span>
-            <span class="field-hint" data-i18n="settings.voiceQueenFirst.hint">Saying just a coordinate (“C4”) cycles queen → dot → empty instead of dot → queen → empty. Tapping a cell stays as it is.</span>
-          </span>
-          <input type="checkbox" id="voice-queen-first" class="switch" />
-        </label>
+          <label class="field toggle-field sub-field" id="voice-queen-first-field">
+            <span>
+              <span class="field-label" data-i18n="settings.voiceQueenFirst.label">Coordinate places a queen first</span>
+              <span class="field-hint" data-i18n="settings.voiceQueenFirst.hint">Saying just a coordinate (“C4”) cycles queen → dot → empty instead of dot → queen → empty. Tapping a cell stays as it is.</span>
+            </span>
+            <input type="checkbox" id="voice-queen-first" class="switch" />
+          </label>
 
-        <!-- Sub-option, revealed only while Voice Mode is enabled. -->
-        <label class="field toggle-field voice-suboption" id="voice-local-field" hidden>
-          <span>
-            <span class="field-label" data-i18n="settings.voiceLocal.label">On-device recognition</span>
-            <span class="field-hint" data-i18n="settings.voiceLocal.hint">Recognises speech on this device when the browser offers it, and gives it the command words as hints. May need a one-off language download; if anything goes wrong the app switches to online recognition by itself. The voice panel shows what is active.</span>
-          </span>
-          <input type="checkbox" id="voice-local" class="switch" />
-        </label>
+          <label class="field toggle-field sub-field" id="voice-local-field">
+            <span>
+              <span class="field-label" data-i18n="settings.voiceLocal.label">On-device recognition</span>
+              <span class="field-hint" data-i18n="settings.voiceLocal.hint">Recognises speech on this device when the browser offers it, and gives it the command words as hints. May need a one-off language download; if anything goes wrong the app switches to online recognition by itself. The voice panel shows what is active.</span>
+            </span>
+            <input type="checkbox" id="voice-local" class="switch" />
+          </label>
+        </details>
 
         <label class="field toggle-field">
           <span>
@@ -305,14 +305,17 @@
           <input type="checkbox" id="debug-mode" class="switch" />
         </label>
 
-        <!-- Sub-option, revealed only while Debug-Modus is enabled. -->
-        <label class="field toggle-field debug-suboption" id="debug-extended-field" hidden>
-          <span>
-            <span class="field-label" data-i18n="settings.debugExt.label">Extended debug mode</span>
-            <span class="field-hint" data-i18n="settings.debugExt.hint">Records the last 10 moves (including the voice transcript) and what each “Undo” removed. This log is included in “Copy debug” – useful when reporting voice-mode problems.</span>
-          </span>
-          <input type="checkbox" id="debug-extended" class="switch" />
-        </label>
+        <!-- Debug's one sub-option, indented under its switch and shown only while
+             Debug mode is on. A single switch needs no fold. -->
+        <div class="sub-options" id="debug-sub-options" hidden>
+          <label class="field toggle-field sub-field" id="debug-extended-field">
+            <span>
+              <span class="field-label" data-i18n="settings.debugExt.label">Extended debug mode</span>
+              <span class="field-hint" data-i18n="settings.debugExt.hint">Records the last 10 moves (including the voice transcript) and what each “Undo” removed. This log is included in “Copy debug” – useful when reporting voice-mode problems.</span>
+            </span>
+            <input type="checkbox" id="debug-extended" class="switch" />
+          </label>
+        </div>
 
         <div class="field tutorial-field">
           <span>
