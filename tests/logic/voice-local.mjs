@@ -159,6 +159,28 @@ check('phrases: "Dame" is the strongest hint', Math.max(...VOICE_PHRASES.map(([,
   check('second start is immediate and does not re-run the set-up', log.starts === 2 && log.available.length === 1 && infos.length === 1);
 }
 
+// --- the set-up can be cancelled by a second click, and a second start does not queue twice. ---
+{
+  const log = fakeBrowser({ availability: 'available' });
+  const c = createVoiceController({ local: true });
+  check('isActive: false before any start', c.isActive() === false);
+  c.start();
+  check('isActive: true during the set-up, before the engine runs', c.isActive() === true && c.isListening() === false);
+  c.start(); // a second click while still preparing
+  c.stop(); // the click that should cancel
+  check('isActive: false after stop()', c.isActive() === false);
+  for (let i = 0; i < 4; i++) await tick();
+  check('cancelled during set-up: the engine never starts', log.starts === 0);
+}
+{
+  const log = fakeBrowser({ availability: 'available' });
+  const c = createVoiceController({ local: true });
+  c.start();
+  c.start();
+  for (let i = 0; i < 4; i++) await tick();
+  check('two starts during the set-up begin the engine once', log.starts === 1);
+}
+
 delete globalThis.window;
 console.log(failed === 0 ? '\nvoice-local: all passed' : `\nvoice-local: ${failed} FAILED`);
 process.exit(failed === 0 ? 0 : 1);

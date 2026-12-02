@@ -797,6 +797,9 @@ export function createVoiceController(opts = {}) {
   function start() {
     if (!Ctor) return false;
     if (!build()) return false;
+    // A second start while the `local` set-up is still running (a language pack
+    // can take a while) must not queue a second begin().
+    if (wantOn && !prepared) return true;
     wantOn = true;
     if (listening) return true;
     if (prepared) return begin();
@@ -827,6 +830,12 @@ export function createVoiceController(opts = {}) {
     },
     isListening() {
       return listening;
+    },
+    // Does the user WANT it on? True from the click that starts it, also while the
+    // `local` set-up is still running and `listening` is still false — the UI
+    // toggle has to follow this, or a second click can't cancel a pending start.
+    isActive() {
+      return wantOn;
     },
   };
 }

@@ -3768,7 +3768,9 @@ function stopVoiceListening() {
 function toggleVoiceListening() {
   const c = ensureVoiceController();
   if (!c) return;
-  if (c.isListening()) stopVoiceListening();
+  // isActive, not isListening: during the on-device set-up the button already
+  // shows "on" while the engine has not started, and a click must cancel that.
+  if (c.isActive()) stopVoiceListening();
   else startVoiceListening();
 }
 
