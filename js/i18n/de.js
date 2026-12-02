@@ -59,6 +59,12 @@ export const I18N_DE = {
   'ui.sound.unmute': 'Ton einschalten',
   'ui.sound.on': 'Ton an',
   'ui.sound.off': 'Ton aus',
+  // Top-bar theme button: the accessible name says what a press does, the
+  // tooltip how it is now (same split as the sound button).
+  'ui.theme.toDark': 'Zum dunklen Design wechseln',
+  'ui.theme.toLight': 'Zum hellen Design wechseln',
+  'ui.theme.light': 'Helles Design',
+  'ui.theme.dark': 'Dunkles Design',
   'ui.footerHint':
     'Ein Tipp pro Feld: leer → Punkt → 👑 → leer. Eine Dame pro Zeile, Spalte und Farbe – und keine zwei dürfen sich berühren.',
 

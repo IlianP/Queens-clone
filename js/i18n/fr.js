@@ -65,6 +65,12 @@ export const I18N_FR = {
   'ui.sound.unmute': 'Activer le son',
   'ui.sound.on': 'Son activé',
   'ui.sound.off': 'Son coupé',
+  // Top-bar theme button: the accessible name says what a press does, the
+  // tooltip how it is now (same split as the sound button).
+  'ui.theme.toDark': 'Passer au thème sombre',
+  'ui.theme.toLight': 'Passer au thème clair',
+  'ui.theme.light': 'Thème clair',
+  'ui.theme.dark': 'Thème sombre',
   'ui.footerHint':
     'Un appui par case : vide → point → 👑 → vide. Une dame par ligne, colonne et couleur – et aucune ne doit en toucher une autre.',
 

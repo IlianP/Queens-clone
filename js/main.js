@@ -3,7 +3,16 @@ import { generatePuzzle } from './generator.js';
 import { drawLevel } from './levels.js';
 import { Game } from './game.js';
 import { computeHint } from './hint.js';
-import { loadSettings, saveSettings, clampSize, sanitizeNickname, MAX_SIZE, DEFAULTS } from './settings.js';
+import {
+  loadSettings,
+  saveSettings,
+  clampSize,
+  sanitizeNickname,
+  effectiveTheme,
+  nextTheme,
+  MAX_SIZE,
+  DEFAULTS,
+} from './settings.js';
 import {
   computeScore,
   sanitizeName,
@@ -99,6 +108,7 @@ const dom = {
   newGame: el('new-game'),
   openSettings: el('open-settings'),
   toggleSound: el('toggle-sound'),
+  toggleTheme: el('toggle-theme'),
   soundToggle: el('sound-toggle'),
   undo: el('undo'),
   hint: el('hint'),
@@ -234,6 +244,8 @@ const ICON = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   volume: '<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
   mute: '<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
   check: '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
   bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
@@ -3166,6 +3178,37 @@ function setSound(on) {
 dom.toggleSound.addEventListener('click', () => setSound(!settings.sound));
 dom.soundToggle.addEventListener('change', () => setSound(dom.soundToggle.checked));
 
+// ---------- Theme ----------
+// The CSS already carries both palettes: the OS preference by default, and
+// `data-theme` on <html> which wins over it in either direction. This is the
+// control for that attribute. `theme` is 'auto' (no attribute — the device
+// decides), 'light' or 'dark'; the top-bar button flips what the player sees
+// (nextTheme in js/settings.js), and the page keeps following the device while
+// the preference is 'auto', so the icon has to listen for the device changing.
+const systemDarkQuery =
+  typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+const systemDark = () => !!(systemDarkQuery && systemDarkQuery.matches);
+
+function applyTheme() {
+  const root = document.documentElement;
+  if (settings.theme === 'light' || settings.theme === 'dark') root.setAttribute('data-theme', settings.theme);
+  else root.removeAttribute('data-theme');
+  const dark = effectiveTheme(settings.theme, systemDark()) === 'dark';
+  // Same pattern as the sound button: the icon and tooltip say how it is NOW,
+  // the accessible name says what a press does.
+  dom.toggleTheme.innerHTML = svgIcon(dark ? 'moon' : 'sun');
+  dom.toggleTheme.setAttribute('aria-label', dark ? t('ui.theme.toLight') : t('ui.theme.toDark'));
+  dom.toggleTheme.title = dark ? t('ui.theme.dark') : t('ui.theme.light');
+}
+
+dom.toggleTheme.addEventListener('click', () => {
+  settings.theme = nextTheme(settings.theme, systemDark());
+  saveSettings(settings);
+  applyTheme();
+  playUi();
+});
+if (systemDarkQuery) systemDarkQuery.addEventListener('change', applyTheme);
+
 // ---------- Voice Mode ----------
 // Steer the board by speaking (Beta). The recogniser (js/voice.js) only emits
 // raw text; parseVoiceCommand turns it into a structured command, and here we
@@ -4163,6 +4206,7 @@ populateLanguageSelect();
 seedSolveHistory();
 updateDebugButton();
 applySoundSetting();
+applyTheme();
 applyVoiceSetting();
 // One anonymous counter per page load, before the first board. Together with
 // game_start and game_win it makes a funnel the leaderboard can't show on its

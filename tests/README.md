@@ -134,6 +134,12 @@ must not change when the host time zone does. The second check flips
 `process.env.TZ` to UTC+14 and re-renders; a stray `toLocaleString` or a
 local-time `getDate()` would regroup the days and fail it.
 
+`theme.mjs` pins the theme preference (`effectiveTheme` / `nextTheme` in
+`js/settings.js`): the top-bar button flips what the player sees and returns to
+`auto` when the flip lands on what the device would show anyway.
+`tests/browser/theme-toggle.mjs` is its wiring check in a real browser (needs the
+server on :8000 like the others).
+
 `tap-cycle.mjs` pins the two cell cycles in `js/game.js`: `tap()` (empty → dot
 → queen, what a finger does) and `tapQueenFirst()` (empty → queen → dot, Voice
 Mode's "Koordinate setzt zuerst eine Dame"), including that an auto-dotted cell
