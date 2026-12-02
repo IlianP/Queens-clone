@@ -36,11 +36,12 @@ export const DEFAULTS = {
   // A bare spoken coordinate cycles empty → queen → dot → empty instead of the
   // tap order (empty → dot → queen). Voice-only; a tap is never affected.
   voiceQueenFirst: false,
-  // Experimental: ask the browser for ON-DEVICE recognition (where it offers it
-  // for German) and hand it the grammar's key words as hints. Off by default —
-  // the on-device model may be worse than the server one for short commands, so
-  // it is something to try and compare, never something to switch on for people.
-  voiceLocal: false,
+  // Ask the browser for ON-DEVICE recognition (where it offers it for German) and
+  // hand it the grammar's key words as hints. On by default since it beat the
+  // online recogniser in the owner's own testing; every failure — not offered,
+  // pack not installable, download too slow, an error before anything was heard —
+  // falls back by itself to the online recogniser, so it can only ever help.
+  voiceLocal: true,
 };
 
 // Collapse whitespace and cap the length so a stored nickname is always a tidy

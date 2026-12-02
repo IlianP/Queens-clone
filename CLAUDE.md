@@ -192,8 +192,14 @@ round; the doc behind it has the reasoning, the measurements and the history.
   turns a dot into a queen. Chrome re-finalises utterances: `dedupeReplayCells` /
   `isRefinaliseExtension` exist for that — never strip a shared prefix off a
   transcript, re-parse the whole.
-- `voiceLocal` (on-device recognition + phrase hints) is **experimental and off by
-  default**; the tests pin the wiring only — whether it hears better needs a microphone.
+- `voiceLocal` (on-device recognition + phrase hints) is **on by default** (it beat
+  the online recogniser in the owner's own test) and **every failure falls back by
+  itself** to the online one: not offered, pack not installable, a download longer
+  than `installTimeoutMs`, or an error before anything was heard. **Phrase hints only
+  ever go with on-device recognition** (the online engine rejects them, which would kill
+  the mic) and every fall-back clears them. Keep it that way —
+  a default that can break the microphone is not acceptable. The tests pin the
+  wiring (`voice-local.mjs`, logic + browser); whether it hears better needs a microphone.
 
 ### UI notes: tutorial, visual language, hint data, QR → `docs/ui-notes.md`
 
