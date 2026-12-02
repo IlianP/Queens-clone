@@ -55,6 +55,16 @@ the one source of the label. It must run **after** `data-i18n` (which resets
   text (the old `ui.hint.costLabel` key was removed as unused). Keep it *inside* the
   button's box — a negative offset inflates `scrollWidth` and the fit tests read
   it as clipped.
+- **Theme button** (top bar, after the speaker). The CSS carries both palettes —
+  the OS preference by default, `data-theme="light|dark"` on `<html>` winning over
+  it. `settings.theme` is `auto` (no attribute) / `light` / `dark`. The button is a
+  **flip of what the player sees** (`nextTheme`), not a three-way cycle — on a dark
+  device `auto` and `dark` look the same, so a cycle would have a dead tap — and
+  a flip that lands on the device's own look is stored as `auto`, so the page keeps
+  following the device (and the icon listens for it changing). Icon and tooltip
+  say how it is now, the accessible name says what a press does (as the sound
+  button). A tiny inline script in `index.html` sets a pinned `data-theme` before
+  first paint; it duplicates the storage key on purpose and the browser test pins it.
 - Solved state (`.board.solved`, one `win-shine` sweep) and `haptic()` follow the
   sound preference and `prefers-reduced-motion`.
 

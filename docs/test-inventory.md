@@ -122,6 +122,18 @@ _Moved verbatim out of `CLAUDE.md` (which now keeps only the short rules and a p
   seven-argument call (a solve without checks) still stores 0, `top_scores`
   returns the count, a negative count is `bad counters`, and a re-run moves no
   score. Run it after touching sections 3/4/4c/5 of the SQL.
+- `tests/logic/theme.mjs` — the theme preference in `js/settings.js`:
+  `effectiveTheme` (a pin beats the device, `auto` defers to it) and `nextTheme`
+  (the top-bar button flips what the player *sees* — never a dead tap — and lands
+  on `auto`, not a redundant pin, when that is what the device shows), plus that a
+  stored value is validated on load. Run it after touching either function or
+  `THEMES`.
+- `tests/browser/theme-toggle.mjs` — the button's wiring: `data-theme` on `<html>`,
+  icon, accessible name and stored value move together; a pinned pick is on
+  `<html>` before `main.js` runs (the inline script in `index.html`); the icon
+  follows the device while nothing is pinned; German names; and the five-button
+  top bar stays inside the viewport at 320–640 px. Run it after touching the
+  button, `applyTheme()` or the top bar.
 - `tests/logic/tap-cycle.mjs` — the two cell cycles in `js/game.js`: `tap()`
   (dot first) and `tapQueenFirst()` (queen first, Voice Mode's option).
 - `tests/sql/rank-order.sql` — the server half: applies
