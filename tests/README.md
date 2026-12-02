@@ -95,7 +95,22 @@ coordinate mapping (letter=column, number=row, e.g. "C4"), the German spelling
 alphabet + spoken number words, the cell-action verbs (Dame/Punkt/leeren),
 out-of-range rejection, the global actions, and that `stopp` always wins. Pure
 logic — `voice.js` only touches `window` inside its recogniser wrapper, never at
-import time.
+import time. It also pins what field reports turned up: a run of coordinates
+glued into one token (`Damen e1c2a3b5 D4`, with all four alternatives the
+recogniser offered for it), the Kölner Phonetik against published reference
+values and the words it must and must not take for "Dame" (`Dahme`, `Thema`
+yes; `dem`, `dann`, `dumm`, and the exclusion phrase `aus dem` no), and
+`pickVoiceAlternative` — a cleaner lower alternative beats an unknown word in
+front, a clean first alternative is left alone, ties go to the recogniser's
+ranking.
+
+`voice-local.mjs` (logic) covers the experimental on-device switch in
+`createVoiceController` against a scripted fake browser — available, needs a
+download, unavailable, `available()` throwing, no such API at all, `stop()`
+during the set-up, set-up runs once — and that the switch off leaves recognition
+exactly as it was. The browser twin `tests/browser/voice-local.mjs` checks the
+settings wiring and what the voice panel reports. Neither can say whether the
+on-device model hears *better*; that needs a microphone.
 
 `stats.mjs` covers `js/stats.js`, the anonymous play counters. Two properties
 carry the feature: `statsSource` must tag an automated run as `test` (it reads
@@ -454,6 +469,18 @@ a 390x844 phone lays out with no overflow, nothing under the top bar, nothing cu
 off, and a single tap marks exactly one cell. An earlier version of this feature
 capped the slider instead; that last check is what says the cap wasn't protecting
 anything.
+
+`win-card-layout.mjs` covers the win card's height budget. The card is a flex
+column with a cap, so when its content outgrows it the question is *what gives*:
+only the score list may. It drives a solve to the global tab with a long list
+and the two-line "not your best" status sentence, at 1916×908 and 820 (the
+reported desktop), 390×844, 375×667 and 320×568, and checks that nothing but the
+list is shorter than its own content, that no two parts overlap, and that the
+list keeps its 96px floor. The status line used to be squeezed into a one-line
+box and its second line painted under the "Neues Spiel" button; at 320×568 the
+tabs and list used to spill over the name field. Run it after touching
+`.win-card` or anything added to the card. Everything is answered locally, so
+nothing touches the live leaderboard.
 
 `leaderboard-cap.mjs` covers the one surface built on `top_scores`' per-player
 cap: the note at the foot of the global list. It appears when the cap held rows

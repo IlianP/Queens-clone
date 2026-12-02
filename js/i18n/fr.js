@@ -228,6 +228,9 @@ export const I18N_FR = {
   'settings.voiceQueenFirst.label': 'Une coordonnée place d’abord une dame',
   'settings.voiceQueenFirst.hint':
     'Dire seulement une coordonnée (« C4 ») fait défiler dame → point → vide au lieu de point → dame → vide. Toucher une case ne change pas.',
+  'settings.voiceLocal.label': 'Reconnaissance sur l’appareil (expérimental)',
+  'settings.voiceLocal.hint':
+    'Demande au navigateur de reconnaître la voix sur cet appareil et lui donne les mots de commande comme indices. Peut nécessiter un téléchargement de langue unique ; retombe seul sur l’ancien mode. Le panneau vocal indique ce qui est actif.',
   'settings.debug.label': 'Mode débogage',
   'settings.debug.hint':
     'Affiche un bouton qui copie dans le presse-papiers tout ce qui concerne la grille actuelle (indice compris) – utile pour signaler un problème.',

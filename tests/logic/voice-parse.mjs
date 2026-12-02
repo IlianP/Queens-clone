@@ -4,6 +4,10 @@
 //   node tests/logic/voice-parse.mjs
 import {
   parseVoiceCommand,
+  pickVoiceAlternative,
+  voiceUnknownTokens,
+  voiceIsQueenSoundalike,
+  colognePhonetic,
   coordLabel,
   colLetter,
   dedupeReplayCells,
@@ -90,6 +94,15 @@ check(
   '"deine C4 B1" → batch queen of 2',
   batchIs(parseVoiceCommand('deine C4 B1', 8), 'queen', [[3, 2], [0, 1]])
 );
+// And the long-vowel spelling "Dahme(n)" ("Dahme B1 C4 i2", reported from play:
+// it fell through to the default toggle and set dots instead of queens).
+check(
+  '"Dahme B1 C4 i2" → batch queen of 3 ("Dahme" = "Dame")',
+  batchIs(parseVoiceCommand('Dahme B1 C4 i2', 9), 'queen', [[0, 1], [3, 2], [1, 8]])
+);
+check('"Dahme C4" → queen', cellIs(parseVoiceCommand('Dahme C4', 8), 3, 2, 'queen'));
+check('"C4 Dahme" → queen', cellIs(parseVoiceCommand('C4 Dahme', 8), 3, 2, 'queen'));
+check('"Dahmen C4 B1" → batch queen of 2', batchIs(parseVoiceCommand('Dahmen C4 B1', 8), 'queen', [[3, 2], [0, 1]]));
 
 // --- Out-of-range coordinates are rejected, not clamped. ---
 check('col L on a 5-board → none', parseVoiceCommand('ludwig eins', 5).type === 'none');
@@ -318,6 +331,112 @@ check('refinalise: empty prev → false', !isRefinaliseExtension('', 'Punkte Zei
 check('refinalise: empty new → false', !isRefinaliseExtension('Punkte Zeile 1', ''));
 // A shrinking re-finalise is not an extension either.
 check('refinalise: shorter text → false', !isRefinaliseExtension('Punkte Zeile 1 außer Region E1', 'Punkte Zeile 1'));
+
+// --- Glued coordinates: a recogniser can emit a whole run as ONE token. ---
+// Reported from play: five spoken coordinates came back as "Damen e1c2a3b5 D4"
+// and only "D4" was placed — the glued part matched no pattern and was dropped.
+// The board is the one from that debug export (5x5, solution cols [4,2,0,3,1]).
+const GLUED_FIVE = [[0, 4], [1, 2], [2, 0], [4, 1], [3, 3]]; // E1 C2 A3 B5 D4, in spoken order
+check(
+  '"Damen e1c2a3b5 D4" → batch queen of all five (the reported utterance)',
+  batchIs(parseVoiceCommand('Damen e1c2a3b5 D4', 5), 'queen', GLUED_FIVE)
+);
+// All four alternatives the recogniser offered for it must mean the same thing.
+for (const alt of [
+  'Damen e1c2a3b5 D4',
+  'Damen e1c2a3 B5 D4',
+  'Damen e1c2 A3 B5 D4',
+  'Damen e1c2 A3 B5 D 4',
+]) {
+  check(`reported alternative "${alt}" → the same five queens`, batchIs(parseVoiceCommand(alt, 5), 'queen', GLUED_FIVE));
+}
+check('"a1b2" → batch of two', batchIs(parseVoiceCommand('a1b2', 8), 'toggle', [[0, 0], [1, 1]]));
+check('digit-first runs "1a2b" pair the same way', batchIs(parseVoiceCommand('1a2b', 8), 'toggle', [[0, 0], [1, 1]]));
+check('two-digit rows survive gluing: "a10b5" on a 10-board', batchIs(parseVoiceCommand('a10b5', 10), 'toggle', [[9, 0], [4, 1]]));
+check('a single glued pair is unchanged: "c4"', cellIs(parseVoiceCommand('c4', 8), 3, 2, 'toggle'));
+check('a glued out-of-range pair is still dropped: "c9" on 8', parseVoiceCommand('c9', 8).type === 'none');
+// The fill side shares the splitter: "Region von C3" resolves through a glued token.
+check(
+  'fill: "Punkte Region von c3" still resolves the region by its cell',
+  (() => {
+    const c = parseVoiceCommand('Punkte Region von c3', 8);
+    return c.type === 'fill' && c.include.length === 1 && c.include[0].kind === 'regionAt' && c.include[0].row === 2 && c.include[0].col === 2;
+  })()
+);
+
+// --- Kölner Phonetik: pinned to published reference values. ---
+check('phonetik: Wikipedia → 3412', colognePhonetic('Wikipedia') === '3412');
+check('phonetik: Müller-Lüdenscheidt → 65752682', colognePhonetic('Müller-Lüdenscheidt') === '65752682');
+check('phonetik: Breschnew → 17863', colognePhonetic('Breschnew') === '17863');
+check('phonetik: empty / non-letters → ""', colognePhonetic('') === '' && colognePhonetic('123') === '');
+
+// --- Words that SOUND like "Dame" count as the queen verb (never an explicit one). ---
+for (const w of ['Dahme', 'Damme', 'Tame', 'Thema', 'Daumen', 'Dahmen']) {
+  check(`soundalike: "${w}" is taken for Dame`, voiceIsQueenSoundalike(w.toLowerCase()));
+  check(`"${w} C4" → queen`, cellIs(parseVoiceCommand(w + ' C4', 8), 3, 2, 'queen'));
+}
+// …and the look-alikes it must NOT take: function words, the exclusion phrase,
+// and words that share the code but not the shape.
+for (const w of ['dem', 'den', 'dann', 'denn', 'dumm', 'damm', 'dumpf', 'damals', 'mit', 'name', 'rot']) {
+  check(`soundalike: "${w}" is NOT taken for Dame`, !voiceIsQueenSoundalike(w));
+}
+check('"dann C4" stays a plain toggle', cellIs(parseVoiceCommand('dann C4', 8), 3, 2, 'toggle'));
+check('"dem C4" stays a plain toggle', cellIs(parseVoiceCommand('dem C4', 8), 3, 2, 'toggle'));
+// An explicit verb always beats the soundalike.
+// ("Tame" is only a soundalike; "Dahme" is a listed verb and is checked first.)
+check('"Punkt Tame C4" → mark (an explicit verb beats a soundalike)', cellIs(parseVoiceCommand('Punkt Tame C4', 8), 3, 2, 'mark'));
+// The exclusion phrase "aus dem" must not turn a dot-fill into a queen-fill.
+{
+  const c = parseVoiceCommand('Punkte Spalte B aus dem Rot', 8);
+  check('fill "… aus dem Rot" stays a mark fill', c.type === 'fill' && c.action === 'mark');
+}
+// A marking verb beats a soundalike in a fill too (review finding on the PR):
+// "mark" is the fill default, so the explicit verb must be checked before it.
+for (const t of ['Punkte Thema Spalte B', 'Markiere Daumen Zeile 1', 'Punkt Tame Zeile 2']) {
+  const c = parseVoiceCommand(t, 8);
+  check(`fill: "${t}" stays a mark fill`, c.type === 'fill' && c.action === 'mark');
+}
+check(
+  'fill: "Dahme Zeile 1" → queen fill',
+  (() => {
+    const c = parseVoiceCommand('Dahme Zeile 1', 8);
+    return c.type === 'fill' && c.action === 'queen';
+  })()
+);
+
+// --- Unknown-token count: how much of an utterance the grammar could not place. ---
+check('unknown: a clean command has none', voiceUnknownTokens('Dame C4 B1 und D6', 8).length === 0);
+check('unknown: fillers are not noise', voiceUnknownTokens('bitte Punkte auf C4', 8).length === 0);
+check('unknown: a stranger is reported', JSON.stringify(voiceUnknownTokens('Dame C4 flurb', 8)) === '["flurb"]');
+check('unknown: a glued run of coordinates is known', voiceUnknownTokens('e1c2a3b5', 5).length === 0);
+check('unknown: an out-of-range letter is noise', voiceUnknownTokens('Dame z4', 8).length === 1);
+check('unknown: empty → none', voiceUnknownTokens('', 8).length === 0);
+
+// --- Choosing among alternatives: cleanest parsable one, ties to the ranking. ---
+{
+  const pick = (alts, N = 8) => pickVoiceAlternative(alts, N);
+  // The failure this exists for: an unknown word in front still PARSES (as a
+  // toggle), so the old "first that parses" took it and never looked further.
+  let r = pick(['flurb C4 B1', 'Dame C4 B1']);
+  check('pick: a lower, clean alternative beats a higher one with an unknown word', r.index === 1 && r.cmd.action === 'queen');
+  r = pick(['Dame C4', 'Punkte C4']);
+  check('pick: a clean first alternative is kept (ties go to the ranking)', r.index === 0 && r.cmd.action === 'queen');
+  r = pick(['flurb C4', 'quark C4']);
+  check('pick: equally noisy → the first one, as before', r.index === 0);
+  r = pick(['hmm hmm', 'Dame C4']);
+  check('pick: an unparsable alternative is skipped', r.index === 1 && r.cmd.type === 'cell');
+  r = pick(['hmm hmm', 'brrr']);
+  check('pick: nothing parses → none, with the top alternative as `used`', r.cmd.type === 'none' && r.used === 'hmm hmm' && r.index === 0);
+  r = pick([]);
+  check('pick: no alternatives → none', r.cmd.type === 'none' && r.used === '');
+  r = pick(null);
+  check('pick: null → none, never throws', r.cmd.type === 'none');
+  // The two reported cases end to end, as the recogniser delivered them.
+  r = pick(['Damen e1c2a3b5 D4', 'Damen e1c2a3 B5 D4', 'Damen e1c2 A3 B5 D4', 'Damen e1c2 A3 B5 D 4'], 5);
+  check('pick: the reported five-queen utterance → first alternative, five queens', r.index === 0 && batchIs(r.cmd, 'queen', GLUED_FIVE));
+  r = pick(['Dahme B1 C4 i2'], 9);
+  check('pick: the reported "Dahme …" → three queens', batchIs(r.cmd, 'queen', [[0, 1], [3, 2], [1, 8]]));
+}
 
 console.log(failed === 0 ? '\nvoice-parse: all passed' : `\nvoice-parse: ${failed} FAILED`);
 process.exit(failed === 0 ? 0 : 1);

@@ -238,6 +238,9 @@ export const I18N_PT = {
   'settings.voiceQueenFirst.label': 'Coordenada coloca primeiro uma rainha',
   'settings.voiceQueenFirst.hint':
     'Dizer só uma coordenada (“C4”) alterna rainha → ponto → vazio em vez de ponto → rainha → vazio. Tocar numa casa continua igual.',
+  'settings.voiceLocal.label': 'Reconhecimento no dispositivo (experimental)',
+  'settings.voiceLocal.hint':
+    'Pede ao navegador que reconheça a fala neste dispositivo e dá-lhe as palavras de comando como dicas. Pode precisar de um download de idioma único; volta sozinho ao modo anterior. O painel de voz mostra o que está ativo.',
   'settings.debug.label': 'Modo de depuração',
   'settings.debug.hint':
     'Mostra um botão que copia para a área de transferência tudo sobre o tabuleiro atual (inclusive a dica) – útil para relatar um problema.',

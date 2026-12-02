@@ -55,7 +55,7 @@ import {
 import {
   voiceSupported,
   createVoiceController,
-  parseVoiceCommand,
+  pickVoiceAlternative,
   dedupeReplayCells,
   isRefinaliseExtension,
   coordLabel,
@@ -173,6 +173,8 @@ const dom = {
   voiceEdgeMode: el('voice-edge-mode'),
   voiceQueenFirstField: el('voice-queen-first-field'),
   voiceQueenFirst: el('voice-queen-first'),
+  voiceLocalField: el('voice-local-field'),
+  voiceLocal: el('voice-local'),
   settingsApply: el('settings-apply'),
   settingsClose: el('settings-close'),
   openQr: el('open-qr'),
@@ -2796,6 +2798,7 @@ function openSettings() {
   dom.voiceMode.checked = settings.voice;
   dom.voiceEdgeMode.checked = settings.voiceEdgeLabels;
   dom.voiceQueenFirst.checked = settings.voiceQueenFirst;
+  dom.voiceLocal.checked = settings.voiceLocal;
   updateVoiceSubOptions();
   dom.debugMode.checked = settings.debug;
   dom.debugExtended.checked = settings.debugExtended;
@@ -2939,6 +2942,7 @@ dom.settingsApply.addEventListener('click', () => {
   settings.voice = dom.voiceMode.checked;
   settings.voiceEdgeLabels = dom.voiceEdgeMode.checked;
   settings.voiceQueenFirst = dom.voiceQueenFirst.checked;
+  settings.voiceLocal = dom.voiceLocal.checked;
   saveSettings(settings);
   applyVoiceSetting();
   hide(dom.settingsOverlay);
@@ -3663,26 +3667,19 @@ function handleVoiceCommand(cmd, heard) {
   }
 }
 
-// A final result arrives as ranked alternatives; take the first that parses to a
-// real command (recovers a mis-heard letter far better than trusting only the
-// top guess).
+// A final result arrives as ranked alternatives. pickVoiceAlternative takes the
+// one that parses to a real command AND leaves the fewest words unrecognised —
+// not merely the first that parses, since an unknown word before the coordinates
+// still parses (as a toggle) and would hide a better alternative ("Dahme …" vs
+// "Dame …"). A clean first alternative is picked exactly as before.
 function handleVoiceFinal(alts) {
   // Ignore whatever the mic heard while we were reading a hint aloud — it's most
   // likely our own synthesised voice echoing back.
   if (voiceSpeaking) return;
   const N = game ? game.N : settings.size;
-  let cmd = { type: 'none' };
-  let used = alts && alts.length ? alts[0] : '';
-  if (alts) {
-    for (const a of alts) {
-      const parsed = parseVoiceCommand(a, N);
-      if (parsed.type !== 'none') {
-        cmd = parsed;
-        used = a;
-        break;
-      }
-    }
-  }
+  const picked = pickVoiceAlternative(alts, N);
+  const cmd = picked.cmd;
+  const used = picked.used;
   setVoiceTranscript(used);
   // Log EVERY final — even ones that change nothing (not understood, no-op) — so
   // the extended-debug journal reflects the whole voice stream, not just the
@@ -3695,6 +3692,9 @@ function handleVoiceFinal(alts) {
       heard: used,
       cmd: voiceCmdSummary(cmd),
       alts: alts && alts.length > 1 ? alts.join(' | ') : undefined,
+      // Only when a lower-ranked alternative was preferred — i.e. when the
+      // picker did something the old "first that parses" rule would not have.
+      gewählt: picked.index > 0 ? 'Variante ' + (picked.index + 1) : undefined,
     });
   // Only back-to-back finals of the SAME kind can be re-finalises of each other,
   // so a different command kind breaks the relevant chain and the next one is
@@ -3709,12 +3709,37 @@ function handleVoiceFinal(alts) {
   handleVoiceCommand(cmd, used);
 }
 
+// What the experimental on-device set-up did (see createVoiceController's
+// `local` option). Shown in the voice panel — this is the one place a tester can
+// see which parts actually took effect — and, with the extended journal on,
+// written to it so a bug report carries it too.
+function handleVoiceInfo(info) {
+  if (info.stage === 'installing') {
+    setVoiceStatus('Lade lokales Sprachpaket … (' + info.availability + ')');
+    return;
+  }
+  const mode = info.local ? 'lokal (auf dem Gerät)' : 'Server (lokal: ' + info.availability + ')';
+  const hints = info.phrases ? info.phrases + ' Hilfswörter' : 'keine Hilfswörter';
+  setVoiceStatus('Zuhören · Erkennung: ' + mode + ' · ' + hints + (info.note ? ' · ' + info.note : ''));
+  if (journalEnabled())
+    journalPush({
+      src: 'voice',
+      op: 'Erkennung',
+      lokal: info.local,
+      verfügbar: info.availability,
+      hilfswörter: info.phrases,
+      hinweis: info.note || undefined,
+    });
+}
+
 function ensureVoiceController() {
   if (voiceController || !voiceSupported()) return voiceController;
   voiceController = createVoiceController({
     onInterim: (text) => setVoiceTranscript(text),
     onFinal: (alts) => handleVoiceFinal(alts),
     onStateChange: (state) => updateVoiceListenButton(state === 'listening'),
+    local: !!settings.voiceLocal,
+    onInfo: handleVoiceInfo,
     onError: (kind) => {
       if (kind === 'not-allowed' || kind === 'service-not-allowed') {
         setVoiceStatus('Mikrofon-Zugriff verweigert.', 'warn');
@@ -3743,7 +3768,9 @@ function stopVoiceListening() {
 function toggleVoiceListening() {
   const c = ensureVoiceController();
   if (!c) return;
-  if (c.isListening()) stopVoiceListening();
+  // isActive, not isListening: during the on-device set-up the button already
+  // shows "on" while the engine has not started, and a click must cancel that.
+  if (c.isActive()) stopVoiceListening();
   else startVoiceListening();
 }
 
@@ -3797,6 +3824,7 @@ function updateVoiceSubOptions() {
   const hidden = !(voiceAvailable() && dom.voiceMode.checked);
   dom.voiceEdgeField.hidden = hidden;
   dom.voiceQueenFirstField.hidden = hidden;
+  dom.voiceLocalField.hidden = hidden;
 }
 
 dom.voiceListen.addEventListener('click', () => {
@@ -3818,6 +3846,15 @@ dom.voiceEdgeMode.addEventListener('change', () => {
 dom.voiceQueenFirst.addEventListener('change', () => {
   settings.voiceQueenFirst = dom.voiceQueenFirst.checked;
   saveSettings(settings);
+});
+// The recogniser is configured once, when it is built, so a changed switch means
+// building a new one: stop listening and drop it; the next start makes it fresh.
+dom.voiceLocal.addEventListener('change', () => {
+  settings.voiceLocal = dom.voiceLocal.checked;
+  saveSettings(settings);
+  stopVoiceListening();
+  voiceController = null;
+  setVoiceStatus('');
 });
 
 // The ⓘ tutorial: what you can say and how the board reacts.

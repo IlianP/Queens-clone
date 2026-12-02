@@ -224,6 +224,9 @@ export const I18N_EN = {
   'settings.voiceQueenFirst.label': 'Coordinate places a queen first',
   'settings.voiceQueenFirst.hint':
     'Saying just a coordinate (“C4”) cycles queen → dot → empty instead of dot → queen → empty. Tapping a cell stays as it is.',
+  'settings.voiceLocal.label': 'On-device recognition (experimental)',
+  'settings.voiceLocal.hint':
+    'Asks the browser to recognise speech on this device and gives it the command words as hints. May need a one-off language download; falls back by itself. The voice panel shows what is active.',
   'settings.debug.label': 'Debug mode',
   'settings.debug.hint':
     'Shows a button that copies everything about the current board (including the hint) to the clipboard – useful when reporting a problem.',

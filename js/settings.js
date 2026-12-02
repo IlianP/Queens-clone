@@ -32,6 +32,11 @@ export const DEFAULTS = {
   // A bare spoken coordinate cycles empty → queen → dot → empty instead of the
   // tap order (empty → dot → queen). Voice-only; a tap is never affected.
   voiceQueenFirst: false,
+  // Experimental: ask the browser for ON-DEVICE recognition (where it offers it
+  // for German) and hand it the grammar's key words as hints. Off by default —
+  // the on-device model may be worse than the server one for short commands, so
+  // it is something to try and compare, never something to switch on for people.
+  voiceLocal: false,
 };
 
 // Collapse whitespace and cap the length so a stored nickname is always a tidy
@@ -73,6 +78,7 @@ export function loadSettings() {
         typeof s.voiceEdgeLabels === 'boolean' ? s.voiceEdgeLabels : DEFAULTS.voiceEdgeLabels,
       voiceQueenFirst:
         typeof s.voiceQueenFirst === 'boolean' ? s.voiceQueenFirst : DEFAULTS.voiceQueenFirst,
+      voiceLocal: typeof s.voiceLocal === 'boolean' ? s.voiceLocal : DEFAULTS.voiceLocal,
     };
   } catch (e) {
     return { ...DEFAULTS };

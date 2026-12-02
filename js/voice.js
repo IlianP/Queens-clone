@@ -150,6 +150,20 @@ function voiceNum(token, N) {
   return n >= 1 && n <= N ? n : null;
 }
 
+// A recogniser sometimes glues a whole run of coordinates into ONE token:
+// "Damen e1c2a3b5 D4" came back from play for five spoken coordinates, and the
+// old pattern (exactly one letter-run plus one digit-run per token) understood
+// none of the glued part — only "D4" was placed. Split a token that mixes
+// letters and digits into its alternating runs ("e1c2a3b5" → e,1,c,2,a,3,b,5);
+// anything else comes back whole. Pairing stays the caller's job: it already
+// pairs a column with a number greedily, in either order, so "4c" works too.
+function voiceSplitGlued(tok) {
+  if (/^[a-zäöü\d]+$/.test(tok) && /\d/.test(tok) && /[a-zäöü]/.test(tok)) {
+    return tok.match(/[a-zäöü]+|\d+/g);
+  }
+  return [tok];
+}
+
 // Scan the tokens for EVERY valid coordinate, in order, so one utterance can
 // address several cells ("A2 B2 C3"). Columns and numbers may come in either
 // order (chess says "C4" but speech is unpredictable); a glued token like "c4"
@@ -168,16 +182,7 @@ function voiceFindAllCoords(tokens, N) {
     if (n !== null) items.push({ t: 'num', v: n });
   };
   for (const tok of tokens) {
-    let m;
-    if ((m = /^([a-zäöü]+)(\d+)$/.exec(tok))) {
-      classify(m[1]);
-      classify(m[2]);
-    } else if ((m = /^(\d+)([a-zäöü]+)$/.exec(tok))) {
-      classify(m[1]);
-      classify(m[2]);
-    } else {
-      classify(tok);
-    }
+    for (const part of voiceSplitGlued(tok)) classify(part);
   }
   // Greedily pair a column with a number (either order) into a coordinate.
   const coords = [];
@@ -195,6 +200,70 @@ function voiceFindAllCoords(tokens, N) {
   return coords;
 }
 
+// Kölner Phonetik: a German phonetic code, so words that SOUND alike get the
+// same string whatever the spelling ("Dame" / "Dahme" / "Damme" → "26"). The
+// standard algorithm: letters → digits (context-dependent for C, D/T, P, X),
+// collapse adjacent duplicates, then drop the zeros (vowels) except a leading
+// one. Pure, no dependencies; exported so the tests can pin it to published
+// reference values.
+export function colognePhonetic(word) {
+  const s = String(word == null ? '' : word)
+    .toLowerCase()
+    .replace(/ä/g, 'a')
+    .replace(/ö/g, 'o')
+    .replace(/ü/g, 'u')
+    .replace(/ß/g, 's')
+    .replace(/[^a-z]/g, '');
+  // `includes('')` is true, so an absent neighbour must be ruled out explicitly.
+  const isIn = (set, ch) => ch !== '' && set.includes(ch);
+  let codes = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    const prev = i > 0 ? s[i - 1] : '';
+    const next = i + 1 < s.length ? s[i + 1] : '';
+    let code;
+    if ('aeijouy'.includes(ch)) code = '0';
+    else if (ch === 'h') code = ''; // no sound of its own
+    else if (ch === 'b') code = '1';
+    else if (ch === 'p') code = next === 'h' ? '3' : '1';
+    else if (ch === 'd' || ch === 't') code = isIn('csz', next) ? '8' : '2';
+    else if ('fvw'.includes(ch)) code = '3';
+    else if ('gkq'.includes(ch)) code = '4';
+    else if (ch === 'x') code = isIn('ckq', prev) ? '8' : '48';
+    else if (ch === 'l') code = '5';
+    else if (ch === 'm' || ch === 'n') code = '6';
+    else if (ch === 'r') code = '7';
+    else if (ch === 's' || ch === 'z') code = '8';
+    else if (ch === 'c') {
+      if (i === 0) code = isIn('ahkloqrux', next) ? '4' : '8';
+      else if (isIn('sz', prev)) code = '8';
+      else code = isIn('ahkoqux', next) ? '4' : '8';
+    } else code = '';
+    codes += code;
+  }
+  let out = '';
+  for (let i = 0; i < codes.length; i++) {
+    if (i > 0 && codes[i] === codes[i - 1]) continue;
+    out += codes[i];
+  }
+  return out ? out[0] + out.slice(1).replace(/0/g, '') : '';
+}
+
+// Does a token sound like "Dame(n)"? Catches the spellings nobody has listed
+// yet — "Dahme", "Damme", "Tame", "Thema", "Daumen" — so the verb list doesn't
+// have to be extended one field report at a time. Deliberately narrow, because
+// a wrong YES silently turns a dot into a queen: it must start with d/t, contain
+// the m, end like the word does (-e / -a / -en), be 4–8 letters, and code to
+// exactly "26" (Dame) or "266" (Damen). That keeps out the short function words
+// ("dem", "dann", "den") and the exclusion phrase "aus dem", and "dumm"/"damm".
+export function voiceIsQueenSoundalike(tok) {
+  const t = String(tok == null ? '' : tok);
+  if (t.length < 4 || t.length > 8) return false;
+  if (!/^[dt]/.test(t) || !t.includes('m') || !/(?:e|a|en)$/.test(t)) return false;
+  const code = colognePhonetic(t);
+  return code === '26' || code === '266';
+}
+
 // Which cell action a coordinate utterance carries. Default 'toggle' cycles the
 // cell exactly like a tap (empty → dot → queen → empty). Specific mark/clear
 // verbs are checked before the generic "setzen" so "Punkte auf …" marks rather
@@ -203,11 +272,16 @@ function voiceFindAllCoords(tokens, N) {
 // (see e.g. "damit C4 B1 D6" instead of "Dame(n) C4 B1 D6" in the field), and
 // likewise as "deine" ("C4 deine" for "C4 Dame", reported from play). "deine"
 // never carries another meaning in this grammar, so accepting it costs nothing.
+// "Dahme(n)" is the same word with a long-vowel spelling the engine sometimes
+// picks ("Dahme B1 C4 i2" came back from play and set dots, not queens).
 function voiceCellAction(norm) {
-  if (/\b(dame|damen|damit|deine|k[oö]nigin|krone|queen)\b/.test(norm)) return 'queen';
+  if (/\b(dame|damen|dahme|dahmen|damit|deine|k[oö]nigin|krone|queen)\b/.test(norm)) return 'queen';
   if (/\b(punkt\w*|markier\w*|kreuz|dot)\b/.test(norm)) return 'mark';
   if (/\b(l[oö]sch\w*|leer\w*|entfern\w*|frei|weg|raus)\b/.test(norm)) return 'clear';
   if (/\b(setzen?|setze|platzier\w*)\b/.test(norm)) return 'queen';
+  // Last resort, after every explicit verb: a word that merely SOUNDS like
+  // "Dame" (see voiceIsQueenSoundalike). Never overrides a real verb.
+  if (norm.split(' ').some(voiceIsQueenSoundalike)) return 'queen';
   return 'toggle';
 }
 
@@ -215,8 +289,12 @@ function voiceCellAction(norm) {
 // dotting, so 'mark' is the default (unlike a bare cell, which toggles).
 function voiceFillAction(norm) {
   if (/\b(l[oö]sch\w*|leer\w*|entfern\w*|frei|weg|raus)\b/.test(norm)) return 'clear';
-  if (/\b(dame|damen|damit|deine|k[oö]nigin|setzen?|setze|platzier\w*)\b/.test(norm)) return 'queen';
+  if (/\b(dame|damen|dahme|dahmen|damit|deine|k[oö]nigin|setzen?|setze|platzier\w*)\b/.test(norm)) return 'queen';
   if (/\b(durchschalt\w*|umschalt\w*|toggle)\b/.test(norm)) return 'toggle';
+  // 'mark' is also the default, so an explicit marking verb has to be checked
+  // BEFORE the soundalike fallback, or "Punkte Thema Spalte B" would place queens.
+  if (/\b(punkt\w*|markier\w*|kreuz|dot)\b/.test(norm)) return 'mark';
+  if (norm.split(' ').some(voiceIsQueenSoundalike)) return 'queen';
   return 'mark';
 }
 
@@ -231,16 +309,7 @@ function voiceFillAction(norm) {
 function voiceScanSelectors(tokens, N) {
   // Pre-split glued letter+digit tokens ("c3") so "Region von C3" resolves.
   const flat = [];
-  for (const tok of tokens) {
-    let m;
-    if ((m = /^([a-zäöü]+)(\d+)$/.exec(tok))) {
-      flat.push(m[1], m[2]);
-    } else if ((m = /^(\d+)([a-zäöü]+)$/.exec(tok))) {
-      flat.push(m[1], m[2]);
-    } else {
-      flat.push(tok);
-    }
-  }
+  for (const tok of tokens) flat.push(...voiceSplitGlued(tok));
   const specs = [];
   let unit = null;
   let pendCol = null;
@@ -397,6 +466,78 @@ export function parseVoiceCommand(transcript, N = 8) {
   return { type: 'none' };
 }
 
+// ---- Choosing among the recogniser's alternatives -------------------------
+//
+// A final result arrives as up to four ranked alternatives. The old rule took
+// the first one that parsed to ANYTHING — but an unknown word in front of the
+// coordinates still parses (as a plain toggle), so "Dahme B1 C4 i2" was accepted
+// at once and a lower alternative with the real "Dame" was never looked at.
+// Now each alternative is also scored by how much of it the grammar did not
+// recognise, and the cleanest parsable one wins; ties go to the recogniser's own
+// ranking, so a clean first alternative behaves exactly as before.
+
+// Words the grammar knows in some role that the lists above don't already hold:
+// verbs, global commands, confirm/dismiss words and the harmless fillers people
+// put around a command. An incomplete list is safe by construction: an unknown
+// word costs every alternative that carries it, so it only ever matters when
+// alternatives DIFFER — and then the cleaner one is the better guess anyway.
+const VOICE_KNOWN_WORDS = new Set([
+  // verbs
+  'dame', 'damen', 'dahme', 'dahmen', 'damit', 'deine', 'königin', 'koenigin', 'krone', 'queen',
+  'setzen', 'setze', 'setz', 'kreuz', 'dot', 'frei', 'weg', 'raus', 'toggle',
+  // global commands, stop, confirm / dismiss / repeat
+  'neu', 'neue', 'neues', 'spiel', 'neustart', 'start', 'anfangen', 'reset', 'alles', 'feld',
+  'zurücksetzen', 'zuruecksetzen', 'zurück', 'zurueck', 'rückgängig', 'rueckgaengig', 'undo',
+  'hinweis', 'tipp', 'hilfe', 'check', 'kontrolle', 'pause', 'ruhe', 'aus',
+  'ok', 'okay', 'okey', 'übernehmen', 'uebernehmen', 'annehmen', 'passt', 'jawohl', 'ja',
+  'schließen', 'schliessen', 'verwerfen', 'abbrechen', 'nein',
+  'vorlesen', 'wiederholen', 'wiederhole', 'wiederhol', 'nochmal', 'noch', 'mal', 'einmal',
+  // exclusion phrases ("aus der", "bis auf") and everyday fillers
+  'der', 'dem', 'den', 'des', 'die', 'das', 'bis', 'auf', 'und', 'in', 'bei', 'nach', 'von',
+  'zu', 'an', 'am', 'im', 'mit', 'bitte', 'jetzt', 'dann', 'auch', 'plus', 'sowie',
+]);
+const VOICE_KNOWN_RE = /^(?:punkt\w*|markier\w*|l[oö]sch\w*|leer\w*|entfern\w*|platzier\w*|durchschalt\w*|umschalt\w*|stop\w*|pr[uü]f\w*|h[oö]r\w*)$/;
+
+function voiceTokenKnown(tok, N) {
+  return (
+    voiceCol(tok, N) !== null ||
+    voiceNum(tok, N) !== null ||
+    voiceColorKey(tok) !== null ||
+    VOICE_COLUMN_WORDS.has(tok) ||
+    VOICE_ROW_WORDS.has(tok) ||
+    VOICE_REGION_WORDS.has(tok) ||
+    VOICE_EXCLUDE_WORDS.has(tok) ||
+    VOICE_KNOWN_WORDS.has(tok) ||
+    VOICE_KNOWN_RE.test(tok) ||
+    voiceIsQueenSoundalike(tok)
+  );
+}
+
+// The tokens of `transcript` the grammar could not place. A glued token like
+// "e1c2a3b5" counts as known when every run in it is a column or a number.
+export function voiceUnknownTokens(transcript, N = 8) {
+  const norm = voiceNormalize(transcript);
+  if (!norm) return [];
+  return norm.split(' ').filter((tok) => !voiceSplitGlued(tok).every((part) => voiceTokenKnown(part, N)));
+}
+
+// Pick the alternative to act on: among those that parse to a real command, the
+// one with the fewest unrecognised tokens; ties go to the earlier (= higher-
+// ranked) one. Returns { cmd, used, index, noise }; with nothing parsable that is
+// { type: 'none' } and the top alternative as `used`, exactly as before. PURE.
+export function pickVoiceAlternative(alts, N = 8) {
+  const list = Array.isArray(alts) ? alts : [];
+  let best = null;
+  for (let i = 0; i < list.length; i++) {
+    const cmd = parseVoiceCommand(list[i], N);
+    if (cmd.type === 'none') continue;
+    const noise = voiceUnknownTokens(list[i], N).length;
+    if (!best || noise < best.noise) best = { cmd, used: list[i], index: i, noise };
+    if (noise === 0) break; // nothing can beat a clean parse
+  }
+  return best || { cmd: { type: 'none' }, used: list.length ? list[0] : '', index: 0, noise: 0 };
+}
+
 // Guard against a re-finalised recognition segment replaying an already-applied
 // coordinate command. In `continuous` mode Chrome can finalise "i5" and then,
 // a beat later, re-finalise the SAME utterance either extended ("i5 i6") or
@@ -496,6 +637,21 @@ export function voiceCancelSpeech() {
   }
 }
 
+// Key words handed to the recogniser as contextual-biasing hints (SpeechRecognition
+// .phrases, boost 0..10, default 1): the verbs and unit words whose mis-hearing
+// costs the most ("Dame" → "damit"/"Dahme"), the global commands, and the colour
+// names. Letters and numbers are deliberately NOT listed — boosting single
+// letters would drag unrelated sounds towards them. Experimental, see the
+// `local` option below.
+export const VOICE_PHRASES = [
+  ['Dame', 8], ['Damen', 8],
+  ['Punkt', 5], ['Punkte', 5], ['löschen', 4], ['leeren', 4],
+  ['Spalte', 5], ['Zeile', 5], ['Region', 5], ['außer', 5],
+  ['Hinweis', 4], ['Prüfen', 4], ['Rückgängig', 4], ['Zurücksetzen', 4], ['Neues Spiel', 4], ['Stopp', 4],
+  ['Rot', 3], ['Orange', 3], ['Gelb', 3], ['Grün', 3], ['Hellgrün', 3], ['Türkis', 3],
+  ['Hellblau', 3], ['Blau', 3], ['Lila', 3], ['Rosa', 3], ['Braun', 3], ['Grau', 3],
+];
+
 // A thin, self-restarting wrapper around SpeechRecognition. It emits raw text
 // only — parsing stays in parseVoiceCommand so the recogniser knows nothing
 // about the game. Callbacks (all optional):
@@ -503,18 +659,74 @@ export function voiceCancelSpeech() {
 //   onFinal(alternatives[])  — final result as ranked alternative strings
 //   onStateChange(state)     — 'listening' | 'idle'
 //   onError(kind)            — the SpeechRecognition error string
+//   onInfo(info)             — only with `local`: what the experimental set-up
+//                              actually did, { stage, local, availability,
+//                              phrases, note } (stage 'installing' | 'ready')
+//
+// `local: true` (default false; changing it means building a new controller)
+// tries two independent things before the first start, each failing soft on its
+// own: on-device recognition (`processLocally`, only once SpeechRecognition
+// .available() says the German language pack is there — installing it first if
+// the browser offers to) and VOICE_PHRASES as biasing hints. Neither is assumed
+// to work: browsers differ, and the result is reported through onInfo.
 //
 // Returns { start, stop, toggle, isListening }. Fails soft everywhere: if the
 // API is missing or a call throws, nothing happens and the game is unaffected —
 // the same graceful-degradation contract as audio.js / leaderboard.js.
 export function createVoiceController(opts = {}) {
-  const { lang = VOICE_LANG, onInterim, onFinal, onStateChange, onError } = opts;
+  const { lang = VOICE_LANG, onInterim, onFinal, onStateChange, onError, onInfo, local = false } = opts;
   const Ctor =
     typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 
   let rec = null;
   let listening = false;
   let wantOn = false; // desired state; drives auto-restart when the engine stops
+  let prepared = !local; // the experimental set-up runs once, before the first start
+  let preparing = null;
+
+  // The `local` set-up. Never throws and always settles, so a start waiting on it
+  // can never hang: every step is independent and any failure just means "this
+  // part isn't active", which onInfo reports.
+  function prepare() {
+    if (prepared) return Promise.resolve();
+    if (preparing) return preparing;
+    preparing = (async () => {
+      const info = { stage: 'ready', local: false, availability: 'nicht unterstützt', phrases: 0, note: '' };
+      try {
+        if (typeof Ctor.available === 'function' && 'processLocally' in rec) {
+          const opt = { langs: [lang], processLocally: true };
+          let st = await Ctor.available(opt);
+          if ((st === 'downloadable' || st === 'downloading') && typeof Ctor.install === 'function') {
+            if (onInfo) onInfo({ ...info, stage: 'installing', availability: st });
+            await Ctor.install(opt);
+            st = await Ctor.available(opt);
+          }
+          info.availability = String(st);
+          if (st === 'available') {
+            rec.processLocally = true;
+            info.local = true;
+          }
+        }
+      } catch (e) {
+        info.note = 'lokal: ' + (e && e.message ? e.message : e);
+      }
+      try {
+        const Phrase = typeof window !== 'undefined' ? window.SpeechRecognitionPhrase : null;
+        if (Phrase && 'phrases' in rec) {
+          rec.phrases = VOICE_PHRASES.map(([p, boost]) => new Phrase(p, boost));
+          info.phrases = VOICE_PHRASES.length;
+        }
+      } catch (e) {
+        info.phrases = 0;
+        info.note += (info.note ? ' · ' : '') + 'Hilfswörter: ' + (e && e.message ? e.message : e);
+      }
+      prepared = true;
+      if (onInfo) onInfo(info);
+    })().catch(() => {
+      prepared = true;
+    });
+    return preparing;
+  }
 
   function build() {
     if (rec || !Ctor) return rec;
@@ -572,11 +784,7 @@ export function createVoiceController(opts = {}) {
     return rec;
   }
 
-  function start() {
-    if (!Ctor) return false;
-    if (!build()) return false;
-    wantOn = true;
-    if (listening) return true;
+  function begin() {
     try {
       rec.start();
       return true;
@@ -584,6 +792,22 @@ export function createVoiceController(opts = {}) {
       // start() throws if already started — treat as listening.
       return listening;
     }
+  }
+
+  function start() {
+    if (!Ctor) return false;
+    if (!build()) return false;
+    // A second start while the `local` set-up is still running (a language pack
+    // can take a while) must not queue a second begin().
+    if (wantOn && !prepared) return true;
+    wantOn = true;
+    if (listening) return true;
+    if (prepared) return begin();
+    // First start with `local`: set up, then listen — unless stop() came first.
+    prepare().then(() => {
+      if (wantOn && !listening) begin();
+    });
+    return true;
   }
 
   function stop() {
@@ -606,6 +830,12 @@ export function createVoiceController(opts = {}) {
     },
     isListening() {
       return listening;
+    },
+    // Does the user WANT it on? True from the click that starts it, also while the
+    // `local` set-up is still running and `listening` is still false — the UI
+    // toggle has to follow this, or a second click can't cancel a pending start.
+    isActive() {
+      return wantOn;
     },
   };
 }
