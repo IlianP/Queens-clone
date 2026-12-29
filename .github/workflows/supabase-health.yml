@@ -1,0 +1,102 @@
+name: Supabase-Verfügbarkeit
+
+# Echter, rein lesender Funktionstest der bestehenden öffentlichen RPCs.
+# Keine Spielstände, Statistik-Pings, Datenbankänderungen oder Service-Keys.
+# Öffentliche Repos: GitHub deaktiviert Zeitpläne nach 60 Tagen Repo-Inaktivität.
+# Supabase bewertet Aktivität selbst; dieser Test garantiert keine Nicht-Pausierung.
+on:
+  schedule:
+    - cron: '17 6 * * *' # täglich 06:17 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/supabase-health.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/supabase-health.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-health
+  cancel-in-progress: false
+
+jobs:
+  read-only-api:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Öffentliche Supabase-Lese-API prüfen
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          import sys
+          import time
+          from pathlib import Path
+          from urllib.error import HTTPError, URLError
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+
+          # Dieselbe öffentliche Konfiguration wie der Browser; nicht duplizieren.
+          config = Path("js/leaderboard.js").read_text(encoding="utf-8")
+          url_match = re.search(r"""\bSUPABASE_URL\s*=\s*['"]([^'"]+)['"]""", config)
+          key_match = re.search(r"""\bSUPABASE_ANON_KEY\s*=\s*['"](sb_publishable_[A-Za-z0-9_-]+)['"]""", config)
+          if not url_match or url_match.group(1) != "https://bnyucmczsxzmsuylawgs.supabase.co" or not key_match:
+              sys.exit("Supabase-Projekt oder öffentlicher Key geändert; Monitor-Konfiguration prüfen.")
+          base = url_match.group(1)
+          key = key_match.group(1)
+
+          probes = [
+              ("top_scores", {"p_size": 5, "p_difficulty": "easy", "p_limit": 1},
+               lambda rows: isinstance(rows, list) and len(rows) <= 1),
+              ("score_counts", {"p_size": 5, "p_difficulty": "easy"},
+               lambda rows: isinstance(rows, list) and len(rows) == 1
+               and isinstance(rows[0], dict) and {"total", "recent"} <= rows[0].keys()),
+              ("ascending_top_scores", {"p_mode": "standard", "p_limit": 1},
+               lambda rows: isinstance(rows, list) and len(rows) <= 1),
+          ]
+
+          failed = []
+          for name, params, valid in probes:
+              req = Request(
+                  f"{base}/rest/v1/rpc/{name}?{urlencode(params)}",
+                  headers={"apikey": key, "Accept": "application/json"},
+                  method="GET",
+              )
+              # Eine kurze Wiederholung bei temporären Netzwerk-/Serverfehlern.
+              for attempt in range(2):
+                  try:
+                      with urlopen(req, timeout=15) as response:
+                          rows = json.load(response)
+                      if not valid(rows):
+                          raise ValueError("unexpected response shape")
+                      print(f"OK: {name}")
+                      break
+                  except HTTPError as exc:
+                      reason = f"HTTP {exc.code}"
+                      if attempt == 0 and (exc.code == 429 or exc.code >= 500):
+                          time.sleep(2)
+                          continue
+                  except (URLError, TimeoutError, OSError):
+                      reason = "network error"
+                      if attempt == 0:
+                          time.sleep(2)
+                          continue
+                  except (ValueError, TypeError):
+                      reason = "invalid JSON/response shape"
+                  # Weder Antwortdaten (Spielernamen etc.) noch Header protokollieren.
+                  print(f"FAIL: {name} ({reason})")
+                  failed.append(name)
+                  break
+
+          if failed:
+              sys.exit("Supabase-Lesecheck fehlgeschlagen: " + ", ".join(failed))
+          PY
